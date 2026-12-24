@@ -10,6 +10,47 @@ Dành cho Claude Code chạy trên laptop, không có người trực. Đọc `T
 - Không dừng lại để hỏi. Việc nào cần chủ máy thì ghi vào báo cáo rồi làm việc tiếp theo.
 - Chỉ ghi điều đã thấy tận mắt. Chưa thử thì ghi là chưa thử.
 
+## Tài nguyên và cách dùng
+
+Laptop: Ryzen 7 8845HS (8 nhân, 16 luồng), 16 GB RAM, rảnh cả đêm. Chủ máy cho dùng thoải mái laptop và GitHub Actions để build và thử.
+
+- **Sửa nhanh, không cần APK:** hầu hết phần nạp chip là JavaScript và Python trong extension `vscodroid.vscodroid-embedded-1.0.0`. Bản debug cho dùng `run-as`: `adb push` file vào `/data/local/tmp`, rồi `adb shell run-as com.vscodroid.debug cp` vào `files/home/.vscodroid/extensions/`, tải lại cửa sổ (lệnh **Developer: Reload Window**). Thử xong mới commit.
+- **Đổi Kotlin, manifest, thư viện:** đẩy nhánh `tab-s8-device`, workflow **Tab S8** build APK trong khoảng 8 phút. Dùng cách này trước.
+- **Build tại laptop** chỉ khi WSL2 đã có sẵn: `bash scripts/build-all.sh` (cần JDK 17, Android SDK và NDK 27.2.12479018 bản Linux, Node 24, `bsdtar`, `gnupg`, và `gh` đã đăng nhập). Không cài WSL mới vì phải khởi động lại máy, phiên này sẽ mất. APK build ở laptop ký khóa khác bản từ GitHub nên không cài đè được: chỉ dùng để kiểm tra build, còn cài lên máy thì lấy bản từ GitHub.
+- **RAM 16 GB:** mỗi lúc một bản build Gradle, tối đa 10 luồng, WSL tối đa 8 GB. Không chạy máy ảo Android: bản này chỉ có arm64, máy x86 không chạy được.
+- **Song song được:** trong lúc tablet tải trình biên dịch hoặc GitHub đang build, đọc log, viết phép thử, sửa lỗi khác.
+
+## Vòng lặp
+
+Thử, ghi lỗi, sửa, thử lại trên máy thật. Lặp tới khi hết lỗi trong danh sách hoặc tới 5h15 sáng giờ Việt Nam. Từ 5h15 chỉ viết báo cáo, và phải đẩy lên trước 5h45. Đẩy commit thường xuyên để không mất việc.
+
+Thứ tự ưu tiên khi thiếu thời gian:
+
+1. Ứng dụng mở được, không sập, terminal chạy.
+2. Cài trình biên dịch và build mẫu STM32F407 trên máy.
+3. Extension Claude Code và PlatformIO mở được.
+4. RAM và độ mượt.
+5. Mẫu ESP32, rồi giao diện khi xoay và chia đôi màn hình.
+
+## Phân việc
+
+| Phiên | Nhánh | Việc |
+|-------|-------|------|
+| Đám mây | `tab-s8` | Phép thử Kotlin, biên dịch mẫu trên arm64, sửa lỗi build |
+| Laptop | `tab-s8-device` | Mọi thứ cần máy thật |
+
+Khoảng mỗi giờ `git fetch` rồi `git merge origin/tab-s8` vào nhánh laptop để nhận bản sửa. Không đẩy thẳng lên `tab-s8`, không force push.
+
+## Lưu ý đã biết (0h40 ngày 25/12)
+
+- APK build được trên GitHub. Phép thử Kotlin chạy rất lâu (trên 25 phút) và chưa có kết quả.
+- Trên Debian arm64 thật, cài trình biên dịch mất 68 giây. Trên máy tính bảng sẽ lâu hơn.
+- PlatformIO không có GCC 7 cho arm64, nên `lib/pio_arm64.py` đổi sang GCC 9.3. Lần build STM32 đầu tiên phải tải bản này và HAL của ST.
+- Android không cho chạy file trong bộ nhớ ứng dụng. Trình biên dịch chỉ chạy qua `droidflash linux run` (proot). Lỗi `Permission denied` khi chạy trực tiếp là bình thường.
+- `proot` cần `libtalloc.so.2` và `libandroid-shmem.so` trong `files/usr/lib`. Nếu `droidflash linux` báo thiếu thư viện thì xem hai file này trước.
+- Android 12 trở lên có thể giết bớt tiến trình con khi quá 32. Nếu build bị ngắt giữa chừng, xem `adb logcat` có `PhantomProcessRecord` không và thử `VSCODROID_PIO_JOBS=2`. Không tự đổi cài đặt hệ thống, chỉ ghi vào báo cáo.
+- Lần mở đầu giải nén vài phút, màn hình đứng ở thanh tiến trình là bình thường.
+
 ## Các bước
 
 1. `git pull`, rồi `git switch -c tab-s8-device`. `adb devices` phải thấy đúng một máy ở trạng thái `device`.
