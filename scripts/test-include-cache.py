@@ -90,7 +90,9 @@ def main() -> int:
             """A path made of what is really there, with a wrong turn now and then."""
             at, steps = tree, []
             for _ in range(chance.randint(1, 6)):
-                there = sorted(os.listdir(at)) if at.is_dir() else []
+                # Not of folders outside, which may be closed to this user or change between two runs.
+                real = os.path.realpath(at)
+                there = sorted(os.listdir(real)) if os.path.isdir(real) and f"{real}/".startswith(f"{top}/") else []
                 steps.append(chance.choice(there[:12] + ["..", "."]) if there and chance.random() < 0.9 else chance.choice(parts))
                 at = at / steps[-1]
             return "/".join(steps)
