@@ -512,6 +512,30 @@ esac
     assert.strictEqual(await build(), 'built,described');
 });
 
+test('the buttons stay in a CMake project when PlatformIO brings its own', () => {
+    const project = (name, mark) => { const dir = path.join(TMP, name); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, mark), ''); return { uri: { fsPath: dir, scheme: 'file' } }; };
+    const pio = project('buttons-pio', 'platformio.ini'), cmake = project('buttons-cmake', 'CMakeLists.txt');
+    const shown = new Set(), on = {}, event = (name) => (run) => { on[name] = run; return {}; };
+    const vscode = {
+        StatusBarAlignment: { Left: 1 }, l10n: { t: (s) => s }, commands: { registerCommand: () => ({}) },
+        extensions: { all: [], onDidChange: event('extensions') },
+        workspace: { workspaceFolders: [], onDidChangeWorkspaceFolders: event('folders'), getWorkspaceFolder: (uri) => vscode.workspace.workspaceFolders.find((f) => uri.fsPath.startsWith(f.uri.fsPath + path.sep)) },
+        window: { onDidChangeActiveTextEditor: event('editor'), createStatusBarItem: (id) => ({ show: () => shown.add(id), hide: () => shown.delete(id) }) },
+    };
+    const Module = require('module'), load = Module._load;
+    Module._load = function (name, ...rest) { return name === 'vscode' ? vscode : load.call(this, name, ...rest); };
+    try { require(path.join(EXTENSION, 'extension.js')).activate({ subscriptions: [] }); } finally { Module._load = load; }
+    const after = (name, change) => { change(); on[name](); return shown.size; };
+    const edit = (folder, name) => { vscode.window.activeTextEditor = { document: { uri: { scheme: 'file', fsPath: path.join(folder.uri.fsPath, name) } } }; };
+    assert.strictEqual(shown.size, 0, 'no folder');
+    assert.strictEqual(after('folders', () => { vscode.workspace.workspaceFolders = [pio]; }), 3, 'PlatformIO without its extension');
+    assert.strictEqual(after('extensions', () => { vscode.extensions.all = [{ id: 'platformio.platformio-ide' }]; }), 0, 'PlatformIO with its extension');
+    assert.strictEqual(after('folders', () => { vscode.workspace.workspaceFolders = [cmake]; }), 3, 'CMake beside that extension');
+    assert.strictEqual(after('folders', () => { vscode.workspace.workspaceFolders = [pio, cmake]; }), 0, 'both, no file open');
+    assert.strictEqual(after('editor', () => edit(cmake, 'main.c')), 3, 'both, a file of the CMake project');
+    assert.strictEqual(after('editor', () => edit(pio, 'main.cpp')), 0, 'both, a file of the PlatformIO project');
+});
+
 test('the PlatformIO extension finds the installed Core through the Python on PATH', async () => {
     const at = (...p) => path.join(TMP, 'pio-ide', ...p);
     const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode }); };

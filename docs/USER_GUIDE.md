@@ -1464,8 +1464,8 @@ The same tools are commands in the terminal: `droidflash` with no arguments list
 and `pio` is PlatformIO, with its upload and monitor going through the app. The **PlatformIO IDE**
 extension is in the same list as the compilers, under **Embedded: Install Compilers**, because its
 makers do not publish it on Open VSX; what a search in the Extensions view finds are copies by
-others. It uses that `pio` and shows its own buttons in place of the three above. ST's own STM32Cube extensions cannot
-run here: they come for PCs only and are not on Open VSX.
+others. It uses that `pio` and, in a PlatformIO project, shows its own buttons in place of the three
+above. ST's own STM32Cube extensions cannot run here: they come for PCs only and are not on Open VSX.
 
 - **Completion** comes from `clangd` (see [C and C++](#c-and-c)). A build tells it the flags and where
   the compiler keeps its headers, in a file named `compile_commands.json`: every build with CMake, and

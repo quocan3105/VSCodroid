@@ -277,11 +277,12 @@ function activate(context) {
         return item;
     });
     const refresh = () => {
-        // The PlatformIO extension brings buttons of its own.
-        const show = currentProject() && !vscode.extensions.all.some((e) => /\.(platformio|pioarduino)-ide$/i.test(e.id));
+        const project = currentProject();
+        // The PlatformIO extension brings buttons of its own, which do nothing for CMake and make.
+        const show = project && !(project.kind === 'platformio' && vscode.extensions.all.some((e) => /\.(platformio|pioarduino)-ide$/i.test(e.id)));
         for (const button of buttons) if (show) button.show(); else button.hide();
     };
-    context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(refresh), vscode.extensions.onDidChange(refresh));
+    context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(refresh), vscode.extensions.onDidChange(refresh), vscode.window.onDidChangeActiveTextEditor(refresh));
     refresh();
 }
 
