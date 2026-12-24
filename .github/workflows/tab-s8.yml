@@ -1,0 +1,137 @@
+name: Tab S8
+
+# The APK of this branch, for a person who has a tablet and no computer: push, wait, and
+# open the run in the tablet's browser. Unlike build.yml it takes the editor server that
+# upstream published for this version instead of building VS Code, which takes hours the
+# first time. fetch-vscode-oss.sh refuses that server when this branch changes a patch.
+on:
+  push:
+    branches: [tab-s8]
+  workflow_dispatch:
+
+concurrency:
+  group: tab-s8-${{ github.sha }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Build the APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      NDK_VERSION: "27.2.12479018"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: "17"
+          distribution: "temurin"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+
+      - name: Set up NDK
+        run: |
+          sdkmanager "ndk;${NDK_VERSION}" --channel=0
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Install system dependencies
+        timeout-minutes: 8
+        run: |
+          sudo timeout 240 apt-get update
+          sudo apt-get install -y --no-install-recommends libarchive-tools gnupg
+
+      # Android refuses an update signed with another key, and a runner makes a new one every
+      # time, so each APK would have to be installed over the removal of the one before, and
+      # the projects in it. The key is kept in this repository's Actions cache. It signs
+      # nothing but these builds. GitHub drops a cache nobody used for seven days, so copy
+      # your projects out before you install an APK from a run after a long pause.
+      - name: Take the signing key of these builds
+        id: signing-key
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.android/debug.keystore
+          key: tab-s8-signing-key
+
+      - name: Make the signing key the first time
+        if: steps.signing-key.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.android
+          rm -f ~/.android/debug.keystore
+          keytool -genkeypair -keystore ~/.android/debug.keystore \
+            -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
+            -validity 10950 -dname "CN=Android Debug,O=Android,C=US"
+
+      # Now, and not when the job ends well, which is the only time the one-step cache saves.
+      - name: Keep the signing key
+        if: steps.signing-key.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.android/debug.keystore
+          key: tab-s8-signing-key
+
+      - name: Build
+        run: bash scripts/build-all.sh
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: VSCodroid-Tab-S8
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+      # After the upload: a failed test is to be read about, not to keep the APK back.
+      - name: Run unit tests
+        working-directory: android
+        run: ./gradlew testDebugUnitTest
+
+      - name: Upload unit test results
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-tests
+          path: android/app/build/reports/tests/testDebugUnitTest/
+          retention-days: 14
+
+  boards:
+    name: Build and upload the templates
+    # The tablet's own architecture, so the Debian and the compilers here are the ones it gets.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Install proot and the simulator
+        timeout-minutes: 8
+        run: |
+          sudo timeout 240 apt-get update
+          sudo apt-get install -y --no-install-recommends proot
+          python3 -m pip install --break-system-packages --require-hashes -r scripts/embedded/requirements.txt
+
+      - name: Flash simulated boards
+        run: node scripts/test-embedded.js
+
+      - name: Build the templates with the real compilers and upload them
+        run: node scripts/embedded/build-templates.js

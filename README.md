@@ -40,6 +40,11 @@
   </a>
 </p>
 
+> [!NOTE]
+>
+> This copy adds flashing STM32 and ESP32 boards over USB and lower memory use, for a Galaxy Tab S8.
+> What changed, how to install it and what has not been tried on a device: [TAB_S8.md](TAB_S8.md) (Vietnamese).
+
 > [!TIP]
 >
 > ### 🚀 Now Available on Google Play!
