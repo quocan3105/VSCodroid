@@ -218,9 +218,11 @@ async function run(command, { cwd = process.cwd(), env = {}, stdio = 'inherit', 
         // Ctrl+C reaches the whole group from the terminal; proot ends its children, and then this.
         const wait = () => {};
         process.on('SIGINT', wait);
-        const stop = () => child.kill('SIGTERM');
-        process.on('SIGTERM', stop);
-        const over = () => { process.off('SIGINT', wait); process.off('SIGTERM', stop); };
+        // Of the signals that end a program, proot takes this one alone, and ends what runs in it first.
+        const stop = () => child.kill('SIGQUIT');
+        const ends = ['SIGTERM', 'SIGHUP'];
+        for (const signal of ends) process.on(signal, stop);
+        const over = () => { process.off('SIGINT', wait); for (const signal of ends) process.off(signal, stop); };
         child.on('error', (e) => { over(); reject(new Error(`proot did not start: ${e.message}`)); });
         child.on('close', (code, signal) => { over(); resolve(signal ? 128 + os.constants.signals[signal] : code); });
     });

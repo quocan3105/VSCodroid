@@ -403,7 +403,28 @@ test('a command inside Debian starts without the libraries of the app', async ()
     assert.ok(args.includes(`PLATFORMIO_SETTING_PROJECTS_DIR=${at('projects')}`), args.join('\n'));
 });
 
-const GCC_SAYS = (target, ...folders) => `Using built-in specs.\nTarget: ${target}\n#include "..." search starts here:\n`
+test('a build inside Debian ends with the command or the terminal that started it', async () => {
+    const at = (...p) => path.join(TMP, 'ends', ...p);
+    const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode }); };
+    write(at('linux/debian/usr/bin/env'), '');
+    // As proot does: deaf to every signal that ends a program but one.
+    write(at('bin/proot'), `#!/bin/sh
+case "$*" in *--help*) exit;; esac
+trap '' TERM HUP INT
+trap 'kill -9 $!; echo ended; exit 131' QUIT
+sleep 20 & echo started; wait
+`, 0o755);
+    const env = { ...process.env, HOME: at('home'), PREFIX: at('usr'), VSCODROID_LINUX_DIR: at('linux'), VSCODROID_PROOT: at('bin/proot') };
+    for (const signal of ['SIGTERM', 'SIGHUP']) {
+        const child = spawn(process.execPath, [CLI, 'linux', 'run', '--', 'make'], { env, cwd: TMP });
+        let output = '';
+        child.stdout.on('data', (d) => { output += d; if (String(d).includes('started')) child.kill(signal); });
+        const code = await new Promise((resolve) => child.on('close', resolve));
+        assert.deepStrictEqual([output, code], ['started\nended\n', 131], signal);
+    }
+});
+
+const GCC_SAYS = (target, ...folders) => `Using built-in specs.\nTarget: ${target}\ngcc version 14.2.1 20241119 (x) \n#include "..." search starts here:\n`
     + `#include <...> search starts here:\n${folders.map((f) => ` ${f}\n`).join('')}End of search list.\n# 0 "<stdin>"\n`;
 
 test('a cross compiler\'s command is put into words that clangd knows', () => {
