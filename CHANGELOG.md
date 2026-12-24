@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The TypeScript server's heap is capped at 1536 MB on devices with 4 to 12 GB of RAM unless configured by the user.
 - The editor server's processes keep a smaller young generation, so memory a burst of work took is not held afterwards.
 
+### Fixed
+
+- `git submodule`, `git mergetool` and `git filter-branch` no longer print `'sh-i18n--envsubst' is not a git command`, and their messages are no longer empty.
+
 ## [1.14.2] - 2026-12-20
 
 ### Added

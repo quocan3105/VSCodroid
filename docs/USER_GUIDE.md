@@ -980,10 +980,6 @@ git checkout feature-x        # Switch to branch
 
 VS Code's built-in Source Control panel (Ctrl+Shift+G) also works for staging, committing, and viewing diffs.
 
-`git submodule` commands run, and print a few lines reading
-`git: 'sh-i18n--envsubst' is not a git command` on the way. They are harmless:
-that helper is not bundled, and the command completes without it.
-
 ### SSH Configuration
 
 VSCodroid creates a default SSH config at `~/.ssh/config` on first launch with sensible defaults:

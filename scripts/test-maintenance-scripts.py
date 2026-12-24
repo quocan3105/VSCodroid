@@ -4108,6 +4108,25 @@ esac
             self.assertTrue(any(expected_msg in p for p in probs), (field, probs))
         rec_path.write_text(orig_record, encoding="utf-8")
 
+    def test_git_messages_get_their_values_without_gits_own_helper(self):
+        library = SOURCE / "scripts/lib/git-eval-gettext.sh"
+        script = r'''gettext () { printf "%s" "$1"; }
+. "$1"
+dashless='git submodule' USAGE='[-q] `x` "q" $HOME' a_1=one rest=mine name=yours
+eval_gettext "usage: \$dashless \$USAGE"; echo
+eval_gettext "'\${a_1}'\$a_1, \$ 5 \$unset. \$1 \${} 100% \\n \`w\` \"\$a_1\"
+second \$a_1"; echo
+echo "$rest $name"
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            res = run(["sh", "-c", script, "sh", str(library)], Path(tmp))
+        self.assertEqual(res, {"status": 0, "stderr": "", "stdout":
+            'usage: git submodule [-q] `x` "q" $HOME\n'
+            '\'one\'one, $ 5 . $1 ${} 100% \\n `w` "one"\nsecond one\n'
+            'mine yours\n'})
+        build = (SOURCE / "scripts/download-termux-tools.sh").read_text(encoding="utf-8")
+        self.assertIn("lib/git-eval-gettext.sh", build)
+
     def test_device_test_requires_values_for_device_and_timeout_flags(self):
         script = SOURCE / "scripts/device-test.sh"
         for flag in ("--device", "--timeout", "--apk"):

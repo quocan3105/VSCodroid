@@ -551,6 +551,11 @@ for file in "$GIT_CORE_SRC"/*; do
                     -e 's|/data/data/com.termux/files/usr/bin/sh|/system/bin/sh|g' \
                     -e 's|/data/data/com.termux/files/usr/share/locale|$PREFIX/share/locale|g' \
                     "$real_file" > "$GIT_CORE_DST/$name"
+                # Every git command that is a script reads this one, and it calls a helper that the
+                # branch below leaves out: without this, "git submodule" began with an error.
+                if [ "$name" = "git-sh-i18n" ]; then
+                    { echo; cat "$SCRIPT_DIR/lib/git-eval-gettext.sh"; } >> "$GIT_CORE_DST/$name"
+                fi
             fi
         else
             # A standalone ELF helper, and one that cannot run here. It would
