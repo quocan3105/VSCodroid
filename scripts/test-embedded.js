@@ -375,9 +375,12 @@ import json, sys, zipfile
 with zipfile.ZipFile(sys.argv[1], "w") as z:
     z.writestr("extension/package.json", json.dumps({"name": "ide", "extensionDependencies": ["ms-vscode.cpptools"]}))
     z.writestr("extension/main.js", "code")
+    z.writestr("extension/node_modules/global-agent/dist/index.js", "exports.bootstrap = () => { throw new Error() }")
 `, at('old.vsix')));
     good(await run('python3', [path.join(EXTENSION, 'lib/vsix.py'), at('old.vsix'), at('new.vsix')], process.env));
     const read = 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); print(z.read("extension/main.js").decode(), z.read("extension/package.json").decode())';
+    const agent = await python('import sys, zipfile; print(zipfile.ZipFile(sys.argv[1]).read("extension/node_modules/global-agent/dist/index.js").decode())', at('new.vsix'));
+    new Function('exports', `${good(agent)}\nexports.bootstrap();`)({});
     const text = good(await python(read, at('new.vsix')));
     assert.ok(text.startsWith('code '));
     assert.deepStrictEqual(JSON.parse(text.slice(5)), { name: 'ide' });
