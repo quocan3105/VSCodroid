@@ -488,6 +488,30 @@ esac
     assert.strictEqual(fs.readFileSync(at('asked'), 'utf8'), 'x\n');
 });
 
+test('a build with PlatformIO tells clangd once, and again after a change of platformio.ini', async () => {
+    const at = (...p) => path.join(TMP, 'describe', ...p);
+    const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode }); };
+    write(at('linux/debian/usr/bin/env'), '');
+    write(at('project/platformio.ini'), '');
+    write(at('bin/proot'), `#!/bin/sh
+case "$*" in
+    *--help*) ;;
+    *compiledb*) echo described; echo '[]' > compile_commands.json ;;
+    *) echo built ;;
+esac
+`, 0o755);
+    const env = { ...process.env, HOME: at('home'), PREFIX: at('usr'), VSCODROID_LINUX_DIR: at('linux'), VSCODROID_PROOT: at('bin/proot') };
+    const build = async (...more) => good(await run(process.execPath, [CLI, 'pio', 'run', ...more], env, at('project'))).split('\n').filter((l) => /^(built|described)$/.test(l)).join();
+    assert.strictEqual(await build(), 'built', 'without clangd');
+    write(at('usr/bin/clangd'), '');
+    assert.strictEqual(await build('-t', 'clean'), 'built');
+    assert.strictEqual(await build(), 'built,described');
+    assert.strictEqual(await build(), 'built');
+    const later = new Date(Date.now() + 60000);
+    fs.utimesSync(at('project/platformio.ini'), later, later);
+    assert.strictEqual(await build(), 'built,described');
+});
+
 test('the PlatformIO extension finds the installed Core through the Python on PATH', async () => {
     const at = (...p) => path.join(TMP, 'pio-ide', ...p);
     const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode }); };

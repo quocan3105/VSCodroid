@@ -1467,9 +1467,9 @@ makers do not publish it on Open VSX; what a search in the Extensions view finds
 others. It uses that `pio` and shows its own buttons in place of the three above. ST's own STM32Cube extensions cannot
 run here: they come for PCs only and are not on Open VSX.
 
-- **Completion** comes from `clangd` (see [C and C++](#c-and-c)). Every build with CMake tells it the
-  flags and where the compiler keeps its headers; in a PlatformIO project run
-  `pio run -t compiledb` once, and again after changing `platformio.ini`.
+- **Completion** comes from `clangd` (see [C and C++](#c-and-c)). A build tells it the flags and where
+  the compiler keeps its headers, in a file named `compile_commands.json`: every build with CMake, and
+  with PlatformIO the first one and the next after a change of `platformio.ini`.
 - **Debugging** with breakpoints is not available, only building, flashing and the serial monitor.
 - **Two boards at once.** The buttons ask which port to monitor. Commands take `--device` with a part
   of the name that `droidflash list` shows.

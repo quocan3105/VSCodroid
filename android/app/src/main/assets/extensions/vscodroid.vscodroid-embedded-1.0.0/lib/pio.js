@@ -159,6 +159,19 @@ function jobs() {
     return Math.max(1, Math.min(4, Math.floor(cores / 2)));
 }
 
+/** Writes what clangd completes from, where there is a clangd: after the first build, and after one that followed a change of platformio.ini. */
+async function describe(dir, build) {
+    const age = (file) => { try { return fs.statSync(path.join(dir, file)).mtimeMs; } catch { return 0; } };
+    const { NAME, refresh } = require('./clangd');
+    if (!fs.existsSync(path.join(process.env.PREFIX || '/usr', 'bin/clangd')) || age(NAME) > age('platformio.ini')) return;
+    console.log(`\nWriting ${NAME}, for clangd`);
+    const since = Date.now();
+    if (await linux.run(['pio', ...build, '-t', 'compiledb']) !== 0 || !age(NAME)) return;
+    await refresh(dir, since);
+    // PlatformIO may have found nothing to change in it.
+    fs.utimesSync(path.join(dir, NAME), new Date(), new Date());
+}
+
 /** Runs `pio` with `args`. `tools` is what touches the board: `{flash(job, port), monitor(o), devices(json)}`. */
 async function pio(args, tools) {
     const start = leading(args);
@@ -204,6 +217,7 @@ async function pio(args, tools) {
             await tools.flash(job, port || settings.upload_port);
         }
     }
+    if (!others.length && !targets.includes('nobuild') && targets.join() !== 'monitor' && !rest.includes('--list-targets')) await describe(dir, build);
     if (targets.includes('monitor')) return monitor(dir, options, tools);
     return 0;
 }
