@@ -335,6 +335,37 @@ with tarfile.open(sys.argv[1], "w:gz") as tar:
     assert.ok(!fs.existsSync(at('escaped')));
 });
 
+test('PlatformIO installs only the compilers that the chip and this system can use', async () => {
+    const asked = async (platform, board, packages) => JSON.parse(good(await run('python3', ['-c', `
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import pio_arm64
+pio_arm64.exists = lambda wanted: wanted != "~1.70201.0"
+
+class Base:
+    name, board, listed = json.loads(sys.argv[2])
+    packages = property(lambda self: self.listed)
+    def configure_default_packages(self, options, targets): pass
+    def board_config(self, board): return {"build.mcu": board}
+
+pio_arm64.patch(Base)
+base = Base()
+base.configure_default_packages({"board": base.board}, [])
+print(json.dumps(base.packages))
+`, path.join(EXTENSION, 'lib'), JSON.stringify([platform, board, packages])], { ...process.env, PYTHONDONTWRITEBYTECODE: '1' })));
+
+    const both = { 'toolchain-xtensa-esp-elf': {}, 'toolchain-riscv32-esp': {}, 'tool-esptool': {} };
+    const left = async (board) => Object.keys(await asked('espressif32', board, both));
+    assert.deepStrictEqual(await left('esp32'), ['toolchain-xtensa-esp-elf', 'tool-esptool']);
+    assert.deepStrictEqual(await left('esp32c3'), ['toolchain-riscv32-esp', 'tool-esptool']);
+    assert.deepStrictEqual(await left('esp32s3'), Object.keys(both));
+    assert.deepStrictEqual(Object.keys(await asked('other', 'esp32', both)), Object.keys(both));
+
+    const gcc = async (version) => (await asked('ststm32', 'stm32f407vgt6', { 'toolchain-gccarmnoneeabi': { version } }))['toolchain-gccarmnoneeabi'].version;
+    assert.strictEqual(await gcc('~1.70201.0'), '~1.90301.0');
+    assert.strictEqual(await gcc('~1.120301.0'), '~1.120301.0');
+});
+
 test('a command inside Debian starts without the libraries of the app', async () => {
     const at = (...p) => path.join(TMP, 'clean-env', ...p);
     const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode }); };

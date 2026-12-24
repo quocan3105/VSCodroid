@@ -1454,7 +1454,7 @@ when Android asks.
 
 The compilers live in a small Debian of their own, because the ones that exist are made for Linux
 and Android will not start them. **Embedded: Install Compilers** offers two sets: PlatformIO
-(250 MB, and about 1 GB more for each platform it fetches at the first build) and Arm GCC with CMake
+(250 MB, and 1 to 4 GB more for each family of chips, fetched at the first build) and Arm GCC with CMake
 for CubeMX projects (1.4 GB). They compile more slowly than on a computer. `droidflash linux remove`
 in a terminal deletes them.
 
