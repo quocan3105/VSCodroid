@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.provider.Settings
 import android.system.Os
+import com.google.android.play.core.assetpacks.AssetPackManagerFactory
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -47,13 +48,15 @@ class EnvironmentTest {
     inner class PhantomLimitTest {
 
         private fun limitWhenAndroidSays(answer: String?): String? {
-            mockkStatic(Settings.Global::class)
+            // The environment also asks for the toolchains, through a library that needs a real Android.
+            mockkStatic(Settings.Global::class, AssetPackManagerFactory::class)
+            every { AssetPackManagerFactory.getInstance(any()) } returns mockk(relaxed = true)
             every { Settings.Global.getString(any(), "settings_enable_monitor_phantom_procs") } returns answer
             return Environment.buildProcessEnvironment(context, 13337)["VSCODROID_PHANTOM_LIMIT"]
         }
 
         @AfterEach
-        fun unstubSettings() = unmockkStatic(Settings.Global::class)
+        fun unstubSettings() = unmockkStatic(Settings.Global::class, AssetPackManagerFactory::class)
 
         @Test
         fun `the server is told when the limit is off`() = assertEquals("off", limitWhenAndroidSays("false"))
