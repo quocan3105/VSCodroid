@@ -1,4 +1,4 @@
-"""Copies an extension's package without the other extensions it depends on.
+"""Copies the package of PlatformIO IDE without what does not work here.
 
     vsix.py <vsix> <copy>
 

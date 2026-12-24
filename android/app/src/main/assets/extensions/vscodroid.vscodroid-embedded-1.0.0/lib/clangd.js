@@ -5,8 +5,9 @@
  * clangd learns where a cross compiler keeps <string.h> by starting that compiler, and here it
  * cannot: the program is made for desktop Linux, and its path is one inside Debian. So the
  * compiler is asked from this side, and what clangd would have learnt is written into the
- * commands: the folders, by the names they have outside, and the chip's architecture. Options
- * that only GCC knows go, because clangd shows each as an error on the first line of the file.
+ * commands: the folders, by the names they have outside, the chip's architecture, and the version
+ * of GCC, because clangd calls itself 4.2 and libraries refuse that. Options that only GCC knows
+ * go, because clangd shows each as an error on the first line of the file.
  */
 const fs = require('fs');
 const path = require('path');
@@ -47,24 +48,33 @@ function split(command) {
     return words;
 }
 
+/** ESP-IDF keeps options in files, as `@file`. They are read here, where they can be sorted. */
+function spelledOut(words, dir) {
+    return words.flatMap((w) => {
+        if (!w.startsWith('@')) return [w];
+        try { return split(fs.readFileSync(path.resolve(dir, w.slice(1)), 'utf8')); } catch { return [w]; }
+    });
+}
+
 /** What decides which folders a compiler looks in: itself, the language, and the kind of chip. */
 function question(words, file) {
     const options = words.slice(1).filter((w) => /^(?:-m|--?specs=|--sysroot=)/.test(w));
     return [words[0], PLUS.test(file) || /(?:g|c)\+\+/.test(path.posix.basename(words[0])) ? 'c++' : 'c', ...options];
 }
 
-/** `{target, folders}` out of what `gcc -E -v` says. GCC's own <stdarg.h> and the like are left to clangd's. */
+/** `{target, version, folders}` out of what `gcc -E -v` says. GCC's own <stdarg.h> and the like are left to clangd's. */
 function parseAnswer(text) {
     const target = (/^Target: (\S+)/m.exec(text) || [])[1];
+    const version = (/^gcc version (\d+(?:\.\d+){0,2})/m.exec(text) || [])[1];
     const list = (/#include <\.\.\.> search starts here:\r?\n([\s\S]*?)End of search list/.exec(text) || [])[1];
     if (!target || !list) return null;
     const folders = list.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((p) => path.posix.normalize(p))
         .filter((p) => !/\/lib\/gcc\/[^/]+\/[^/]+\/include(?:-fixed)?$/.test(p));
-    return { target, folders: [...new Set(folders)] };
+    return { target, version, folders: [...new Set(folders)] };
 }
 
 /** The words of a command as clangd should see them. */
-function translate(words, { target, folders }) {
+function translate(words, { target, version, folders }) {
     const cpu = /^arm|^thumb/.test(target) ? 'arm' : target.split('-')[0];
     const kept = words.slice(1).filter((w) => {
         if (/^--?specs=/.test(w)) return false;
@@ -73,13 +83,17 @@ function translate(words, { target, folders }) {
         return true;
     // Espressif's own instructions, which only its GCC has.
     }).map((w) => (w.startsWith('-march=') ? w.replace(/_?xesp[a-z0-9]*/g, '') : w));
-    return [words[0], `--target=${target}`, ...kept, '-Wno-unknown-warning-option', ...folders.flatMap((f) => ['-isystem', f])];
+    const claims = version ? [`-fgnuc-version=${version}`] : [];
+    // Without -nostdlibinc, <limits.h> and others could come from Android.
+    return [words[0], `--target=${target}`, ...claims, ...kept, '-Wno-unknown-warning-option', '-nostdlibinc', ...folders.flatMap((f) => ['-isystem', f])];
 }
 
 /** Asks each compiler, all of them in one start of Debian. */
 async function ask(questions, cwd) {
     let text = '';
-    const script = questions.map(([compiler, language, ...options]) => `echo @@ask; ${quoted([compiler, ...options, '-E', '-v', '-x', language])} /dev/null 2>&1`);
+    // ESP-IDF names a compiler without its folder, which is one of PlatformIO's packages.
+    const script = ['for d in "$PLATFORMIO_CORE_DIR"/packages/*/bin; do PATH="$PATH:$d"; done'];
+    script.push(...questions.map(([compiler, language, ...options]) => `echo @@ask; ${quoted([compiler, ...options, '-E', '-v', '-x', language])} /dev/null 2>&1`));
     await linux.run(['/bin/sh', '-c', script.join('\n')], { cwd, onOutput: (d) => { text += d; } });
     return text.split('@@ask').slice(1).map(parseAnswer);
 }
@@ -91,7 +105,7 @@ async function complete(file) {
     const entries = JSON.parse(fs.readFileSync(file, 'utf8'));
     const known = new Map();
     const parsed = entries.map((entry) => {
-        const words = entry.arguments || split(entry.command || '');
+        const words = spelledOut(entry.arguments || split(entry.command || ''), entry.directory || '.');
         if (!CROSS.test(words[0] || '') || words.some((w) => w.startsWith('--target='))) return null;
         const q = question(words, entry.file);
         known.set(q.join('\0'), q);

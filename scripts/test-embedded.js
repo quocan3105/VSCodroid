@@ -432,15 +432,15 @@ test('a cross compiler\'s command is put into words that clangd knows', () => {
     assert.strictEqual(parseAnswer('sh: 1: arm-none-eabi-gcc: not found\n'), null);
     // GCC's own folder is left out: clangd has a <stdarg.h> of its own, and cannot read GCC's.
     const xtensa = parseAnswer(GCC_SAYS('xtensa-esp-elf', '/t/bin/../lib/gcc/xtensa-esp-elf/15.2.0/include', '/t/bin/../lib/gcc/xtensa-esp-elf/15.2.0/../../../../xtensa-esp-elf/include'));
-    assert.deepStrictEqual(xtensa, { target: 'xtensa-esp-elf', folders: ['/t/xtensa-esp-elf/include'] });
-    const end = ['-Wno-unknown-warning-option', '-isystem', '/inc'];
-    const seen = (target, ...words) => translate(['x-gcc', ...words], { target, folders: ['/inc'] }).slice(1);
+    assert.deepStrictEqual(xtensa, { target: 'xtensa-esp-elf', version: '14.2.1', folders: ['/t/xtensa-esp-elf/include'] });
+    const end = ['-Wno-unknown-warning-option', '-nostdlibinc', '-isystem', '/inc'];
+    const seen = (target, ...words) => translate(['x-gcc', ...words], { target, version: '14.2.1', folders: ['/inc'] }).slice(1);
     assert.deepStrictEqual(seen('xtensa-esp-elf', '-mlongcalls', '-fno-tree-switch-conversion', '-fno-rtti', '-DM=-mlongcalls', '-c', 'm.c'),
-        ['--target=xtensa-esp-elf', '-fno-rtti', '-DM=-mlongcalls', '-c', 'm.c', ...end]);
+        ['--target=xtensa-esp-elf', '-fgnuc-version=14.2.1', '-fno-rtti', '-DM=-mlongcalls', '-c', 'm.c', ...end]);
     assert.deepStrictEqual(seen('arm-none-eabi', '-mcpu=cortex-m4', '-mthumb', '-mslow-flash-data', '--specs=nano.specs', '-fshort-enums', '-ffunction-sections'),
-        ['--target=arm-none-eabi', '-mcpu=cortex-m4', '-mthumb', '-fshort-enums', ...end]);
+        ['--target=arm-none-eabi', '-fgnuc-version=14.2.1', '-mcpu=cortex-m4', '-mthumb', '-fshort-enums', ...end]);
     assert.deepStrictEqual(seen('riscv32-esp-elf', '-march=rv32imafc_zicsr_xespv2p1', '-mabi=ilp32f'),
-        ['--target=riscv32-esp-elf', '-march=rv32imafc_zicsr', '-mabi=ilp32f', ...end]);
+        ['--target=riscv32-esp-elf', '-fgnuc-version=14.2.1', '-march=rv32imafc_zicsr', '-mabi=ilp32f', ...end]);
 });
 
 test('a build inside Debian leaves commands that clangd can follow outside', async () => {
@@ -453,7 +453,9 @@ test('a build inside Debian leaves commands that clangd can follow outside', asy
     // Two links, one from Debian's root, as its packages leave them.
     fs.symlinkSync('/etc/headers', at('linux/debian/usr/lib/arm-none-eabi/include'));
     fs.symlinkSync('../usr/include/newlib', at('linux/debian/etc/headers'));
-    const command = (compiler, file) => ({ directory: '/p', file, command: `${compiler} -mthumb -c ${file}` });
+    // ESP-IDF keeps the options in a file next to the build.
+    write(at('cflags'), '-mthumb\n"-specs=/a b/pico.specs"\n');
+    const command = (compiler, file) => ({ directory: at(), file, command: `${compiler} @cflags -c ${file}` });
     const written = [command('/usr/bin/arm-none-eabi-gcc', 'a.c'), command('/usr/bin/arm-none-eabi-g++', 'b.cpp'), command('/usr/bin/gcc', 'c.c')];
     write(at('says'), GCC_SAYS('arm-none-eabi', '/usr/lib/gcc/arm-none-eabi/14.2.1/../../../arm-none-eabi/include'));
     write(at('commands'), JSON.stringify(written));
@@ -469,8 +471,8 @@ esac
     const env = { ...process.env, HOME: at('home'), PREFIX: at('usr'), VSCODROID_LINUX_DIR: at('linux'), VSCODROID_PROOT: at('bin/proot') };
     const result = await run(process.execPath, [CLI, 'linux', 'run', '--', 'make'], env, at('project'));
     assert.strictEqual(result.code, 3, 'the exit code is the one of the build');
-    const wanted = (compiler, file) => ({ directory: '/p', file, arguments: [compiler, '--target=arm-none-eabi', '-mthumb', '-c', file,
-        '-Wno-unknown-warning-option', '-isystem', at('linux/debian/usr/include/newlib')] });
+    const wanted = (compiler, file) => ({ directory: at(), file, arguments: [compiler, '--target=arm-none-eabi', '-fgnuc-version=14.2.1', '-mthumb', '-c', file,
+        '-Wno-unknown-warning-option', '-nostdlibinc', '-isystem', at('linux/debian/usr/include/newlib')] });
     // Where the preset put it, and where clangd looks.
     for (const place of ['build/Debug', 'build']) {
         assert.deepStrictEqual(JSON.parse(fs.readFileSync(at('project', place, 'compile_commands.json'), 'utf8')),
