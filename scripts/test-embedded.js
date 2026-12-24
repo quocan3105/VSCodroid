@@ -512,19 +512,50 @@ esac
     assert.strictEqual(await build(), 'built,described');
 });
 
-test('the buttons stay in a CMake project when PlatformIO brings its own', () => {
-    const project = (name, mark) => { const dir = path.join(TMP, name); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, mark), ''); return { uri: { fsPath: dir, scheme: 'file' } }; };
-    const pio = project('buttons-pio', 'platformio.ini'), cmake = project('buttons-cmake', 'CMakeLists.txt');
-    const shown = new Set(), on = {}, event = (name) => (run) => { on[name] = run; return {}; };
+/** The extension in an editor of cardboard: what it shows and runs, and its events to call. */
+function editor(folders) {
+    const shown = new Set(), ran = [], on = {}, event = (name) => (run) => { on[name] = run; return {}; };
     const vscode = {
-        StatusBarAlignment: { Left: 1 }, l10n: { t: (s) => s }, commands: { registerCommand: () => ({}) },
-        extensions: { all: [], onDidChange: event('extensions') },
-        workspace: { workspaceFolders: [], onDidChangeWorkspaceFolders: event('folders'), getWorkspaceFolder: (uri) => vscode.workspace.workspaceFolders.find((f) => uri.fsPath.startsWith(f.uri.fsPath + path.sep)) },
-        window: { onDidChangeActiveTextEditor: event('editor'), createStatusBarItem: (id) => ({ show: () => shown.add(id), hide: () => shown.delete(id) }) },
+        StatusBarAlignment: { Left: 1 }, l10n: { t: (s) => s }, commands: { registerCommand: () => ({}), executeCommand: (name) => ran.push(name) },
+        extensions: { all: [], onDidChange: event('extensions'), getExtension: (id) => vscode.extensions.all.find((e) => e.id === id) },
+        workspace: { workspaceFolders: folders, onDidChangeWorkspaceFolders: event('folders'), getWorkspaceFolder: (uri) => vscode.workspace.workspaceFolders.find((f) => uri.fsPath.startsWith(f.uri.fsPath + path.sep)) },
+        window: { onDidChangeActiveTextEditor: event('editor'), onDidEndTerminalShellExecution: event('terminal'), createStatusBarItem: (id) => ({ show: () => shown.add(id), hide: () => shown.delete(id) }) },
+        tasks: { onDidEndTaskProcess: event('task') },
     };
-    const Module = require('module'), load = Module._load;
+    const Module = require('module'), load = Module._load, file = path.join(EXTENSION, 'extension.js');
     Module._load = function (name, ...rest) { return name === 'vscode' ? vscode : load.call(this, name, ...rest); };
-    try { require(path.join(EXTENSION, 'extension.js')).activate({ subscriptions: [] }); } finally { Module._load = load; }
+    delete require.cache[require.resolve(file)];
+    try { require(file).activate({ subscriptions: [] }); } finally { Module._load = load; }
+    return { vscode, shown, ran, on };
+}
+function project(name, mark) {
+    const dir = path.join(TMP, name);
+    fs.mkdirSync(path.join(dir, 'build'), { recursive: true });
+    fs.writeFileSync(path.join(dir, mark), '');
+    return { uri: { fsPath: dir, scheme: 'file' } };
+}
+
+test('clangd starts again when a build changed what it reads, and only then', () => {
+    const cmake = project('told', 'CMakeLists.txt'), { vscode, ran, on } = editor([cmake]);
+    const clangd = { id: 'llvm-vs-code-extensions.vscode-clangd', isActive: false };
+    let clock = 1e9;
+    const build = (text, place = 'build') => { const at = path.join(cmake.uri.fsPath, place, 'compile_commands.json'); fs.writeFileSync(at, text); clock += 60; fs.utimesSync(at, clock, clock); };
+    const restarts = (event) => { ran.length = 0; on[event](); return ran.join(); };
+    assert.strictEqual(restarts('task'), '', 'a build that wrote nothing');
+    build('[]'); assert.strictEqual(restarts('task'), '', 'no clangd');
+    vscode.extensions.all = [clangd];
+    build('[1]'); assert.strictEqual(restarts('task'), '', 'a clangd that no file started');
+    clangd.isActive = true;
+    build('[2]'); assert.strictEqual(restarts('task'), 'clangd.restart', 'the first build');
+    build('[2]'); assert.strictEqual(restarts('task'), '', 'the same again');
+    build('[3]'); assert.strictEqual(restarts('terminal'), 'clangd.restart', 'other flags, from the terminal');
+    build('[4]', ''); assert.strictEqual(restarts('task'), 'clangd.restart', 'where PlatformIO writes it');
+    assert.strictEqual(restarts('editor'), '', 'another file');
+});
+
+test('the buttons stay in a CMake project when PlatformIO brings its own', () => {
+    const pio = project('buttons-pio', 'platformio.ini'), cmake = project('buttons-cmake', 'CMakeLists.txt');
+    const { vscode, shown, on } = editor([]);
     const after = (name, change) => { change(); on[name](); return shown.size; };
     const edit = (folder, name) => { vscode.window.activeTextEditor = { document: { uri: { scheme: 'file', fsPath: path.join(folder.uri.fsPath, name) } } }; };
     assert.strictEqual(shown.size, 0, 'no folder');

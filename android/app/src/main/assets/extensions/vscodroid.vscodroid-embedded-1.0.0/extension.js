@@ -7,6 +7,7 @@
  * so an editor that is not used for chips pays nothing for this.
  */
 const vscode = require('vscode');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -78,6 +79,16 @@ function buildArguments(project) {
         case 'cmake': return inLinux('CMAKE_GENERATOR=Ninja cmake -S . -B build && cmake --build build -j "$1"', jobs);
         default: return inLinux('make -j "$1"', jobs);
     }
+}
+
+/** What the builds of `dir` told clangd, in the two places where it looks. `before` saves reading files that are as they were. */
+function described(dir, before) {
+    const files = ['', 'build'].map((at) => path.join(dir, at, 'compile_commands.json')).filter((file) => fs.existsSync(file));
+    const stamp = files.map((file) => fs.statSync(file).mtimeMs).join();
+    if (before && before.stamp === stamp) return before;
+    const hash = crypto.createHash('sha1');
+    for (const file of files) hash.update(fs.readFileSync(file));
+    return { stamp, content: hash.digest('hex') };
 }
 
 /** Runs `args` of the tool as a task and resolves with its exit code. */
@@ -277,13 +288,28 @@ function activate(context) {
         context.subscriptions.push(item);
         return item;
     });
+    // clangd takes in a new compile_commands.json when a file is next edited. Until then the open
+    // files kept the errors from before the first build, after one that went well.
+    const known = new Map();
+    const tell = () => {
+        const project = currentProject();
+        if (!project) return;
+        const before = known.get(project.dir);
+        let now;
+        try { now = described(project.dir, before); } catch { return; } // Being written: the end of that build looks again.
+        known.set(project.dir, now);
+        const clangd = vscode.extensions.getExtension('llvm-vs-code-extensions.vscode-clangd');
+        if (before && before.content !== now.content && clangd && clangd.isActive) vscode.commands.executeCommand('clangd.restart');
+    };
     const refresh = () => {
+        tell();
         const project = currentProject();
         // The PlatformIO extension brings buttons of its own, which do nothing for CMake and make.
         const show = project && !(project.kind === 'platformio' && vscode.extensions.all.some((e) => /\.(platformio|pioarduino)-ide$/i.test(e.id)));
         for (const button of buttons) if (show) button.show(); else button.hide();
     };
-    context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(refresh), vscode.extensions.onDidChange(refresh), vscode.window.onDidChangeActiveTextEditor(refresh));
+    context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(refresh), vscode.extensions.onDidChange(refresh), vscode.window.onDidChangeActiveTextEditor(refresh),
+        vscode.tasks.onDidEndTaskProcess(tell), vscode.window.onDidEndTerminalShellExecution(tell));
     refresh();
 }
 
