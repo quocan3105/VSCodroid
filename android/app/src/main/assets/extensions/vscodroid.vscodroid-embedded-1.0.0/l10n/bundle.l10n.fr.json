@@ -1,6 +1,8 @@
 {
   "PlatformIO, for ESP32, STM32 and others ({0} MB)": "PlatformIO, pour ESP32, STM32 et autres ({0} Mo)",
   "Arm GCC and CMake, for STM32CubeMX projects ({0} MB)": "Arm GCC et CMake, pour les projets STM32CubeMX ({0} Mo)",
+  "PlatformIO IDE, the extension with pages for boards and libraries": "PlatformIO IDE, l’extension avec des pages pour les cartes et les bibliothèques",
+  "Installing PlatformIO IDE": "Installation de PlatformIO IDE",
   "What should be installed?": "Que faut-il installer ?",
   "There is nothing to build here: no platformio.ini, CMakeLists.txt or Makefile.": "Rien à compiler ici : ni platformio.ini, ni CMakeLists.txt, ni Makefile.",
   "Install": "Installer",

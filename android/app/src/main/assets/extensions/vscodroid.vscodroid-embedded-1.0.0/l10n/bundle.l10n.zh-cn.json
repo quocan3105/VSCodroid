@@ -1,6 +1,8 @@
 {
   "PlatformIO, for ESP32, STM32 and others ({0} MB)": "PlatformIO,用于 ESP32、STM32 等({0} MB)",
   "Arm GCC and CMake, for STM32CubeMX projects ({0} MB)": "Arm GCC 和 CMake,用于 STM32CubeMX 项目({0} MB)",
+  "PlatformIO IDE, the extension with pages for boards and libraries": "PlatformIO IDE,带有开发板和库页面的扩展",
+  "Installing PlatformIO IDE": "正在安装 PlatformIO IDE",
   "What should be installed?": "要安装什么?",
   "There is nothing to build here: no platformio.ini, CMakeLists.txt or Makefile.": "这里没有可构建的内容:没有 platformio.ini、CMakeLists.txt 或 Makefile。",
   "Install": "安装",

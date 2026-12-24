@@ -1466,8 +1466,9 @@ in a terminal deletes them.
 
 The same tools are commands in the terminal: `droidflash` with no arguments lists what it can do,
 and `pio` is PlatformIO, with its upload and monitor going through the app. The **PlatformIO IDE**
-extension from the Extensions view uses that `pio` once the compilers are installed, and then shows
-its own buttons in place of the three above. ST's own STM32Cube extensions cannot
+extension is in the same list as the compilers, under **Embedded: Install Compilers**, because its
+makers do not publish it on Open VSX; what a search in the Extensions view finds are copies by
+others. It uses that `pio` and shows its own buttons in place of the three above. ST's own STM32Cube extensions cannot
 run here: they come for PCs only and are not on Open VSX.
 
 - **Completion** comes from `clangd` (see [C and C++](#c-and-c)). The CMake template tells it the

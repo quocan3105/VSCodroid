@@ -314,4 +314,4 @@ async function install(names, { log = console.log, progress = () => {}, onOutput
 
 function remove() { fs.rmSync(base(), { recursive: true, force: true }); }
 
-module.exports = { SETS, base, rootfs, readState, has, run, install, remove, guestEnv, native };
+module.exports = { SETS, base, rootfs, readState, has, run, install, remove, guestEnv, native, fetchTo, digest, capture };

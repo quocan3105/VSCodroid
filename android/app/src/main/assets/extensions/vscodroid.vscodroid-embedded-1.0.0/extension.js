@@ -108,22 +108,38 @@ async function endMonitor() {
     return false;
 }
 
+async function installIde() {
+    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Installing PlatformIO IDE') }, async () => {
+        const file = await require('./lib/pio-ide').fetchVsix();
+        try {
+            await vscode.commands.executeCommand('workbench.extensions.installExtension', vscode.Uri.file(file));
+        } finally { fs.rmSync(file, { force: true }); }
+    });
+}
+
 async function install(only) {
     const { SETS, has } = require('./lib/linux');
+    const { ID } = require('./lib/pio-ide');
     const labels = {
         platformio: vscode.l10n.t('PlatformIO, for ESP32, STM32 and others ({0} MB)', SETS.platformio.megabytes),
         stm32: vscode.l10n.t('Arm GCC and CMake, for STM32CubeMX projects ({0} MB)', SETS.stm32.megabytes),
     };
     let sets = only;
+    let ide = false;
     if (!sets) {
-        const picked = await vscode.window.showQuickPick(
-            Object.keys(SETS).map((id) => ({ label: labels[id], id, picked: !has(id) })),
-            { canPickMany: true, placeHolder: vscode.l10n.t('What should be installed?') },
-        );
+        const items = Object.keys(SETS).map((id) => ({ label: labels[id], id, picked: !has(id) }));
+        if (!vscode.extensions.getExtension(ID)) items.push({ label: vscode.l10n.t('PlatformIO IDE, the extension with pages for boards and libraries'), id: ID });
+        const picked = await vscode.window.showQuickPick(items, { canPickMany: true, placeHolder: vscode.l10n.t('What should be installed?') });
         if (!picked || !picked.length) return false;
-        sets = picked.map((p) => p.id);
+        const ids = new Set(picked.map((p) => p.id));
+        ide = ids.delete(ID);
+        // It looks for PlatformIO the moment it starts, and offers a download of its own that cannot work here.
+        if (ide && !has('platformio')) ids.add('platformio');
+        sets = [...ids];
     }
-    return (await runTask('install', ['linux', 'install', ...sets], undefined)) === 0;
+    if (sets.length && (await runTask('install', ['linux', 'install', ...sets], undefined)) !== 0) return false;
+    if (ide) await installIde();
+    return true;
 }
 
 /** The project here with its compilers in place, or null when there is none or the person declined. */

@@ -366,6 +366,22 @@ print(json.dumps(base.packages))
     assert.strictEqual(await gcc('~1.120301.0'), '~1.120301.0');
 });
 
+test('the PlatformIO extension is installed without the one that cannot run here', async () => {
+    const at = (name) => path.join(TMP, name);
+    const python = (script, ...args) => run('python3', ['-c', script, ...args], process.env);
+    good(await python(`
+import json, sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.writestr("extension/package.json", json.dumps({"name": "ide", "extensionDependencies": ["ms-vscode.cpptools"]}))
+    z.writestr("extension/main.js", "code")
+`, at('old.vsix')));
+    good(await run('python3', [path.join(EXTENSION, 'lib/vsix.py'), at('old.vsix'), at('new.vsix')], process.env));
+    const read = 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); print(z.read("extension/main.js").decode(), z.read("extension/package.json").decode())';
+    const text = good(await python(read, at('new.vsix')));
+    assert.ok(text.startsWith('code '));
+    assert.deepStrictEqual(JSON.parse(text.slice(5)), { name: 'ide' });
+});
+
 test('a command inside Debian starts without the libraries of the app', async () => {
     const at = (...p) => path.join(TMP, 'clean-env', ...p);
     const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode }); };
