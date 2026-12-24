@@ -91,6 +91,19 @@ os.execvp("pio", ["pio"] + sys.argv[1:])
     for (const [name, text] of Object.entries(files)) if (read(name) !== text) fs.writeFileSync(path.join(dir, name), text);
 }
 
+/** Puts pio_arm64.py where PlatformIO's own Python loads it. Here and not at install, so an update of the app brings its own. */
+function prepare() {
+    const lib = path.join(linux.rootfs(), 'opt/platformio/lib');
+    const text = fs.readFileSync(path.join(__dirname, 'pio_arm64.py'), 'utf8');
+    for (const python of fs.existsSync(lib) ? fs.readdirSync(lib) : []) {
+        const packages = path.join(lib, python, 'site-packages');
+        const module = path.join(packages, 'vscodroid_pio_arm64.py');
+        if (!fs.existsSync(packages) || (fs.existsSync(module) && fs.readFileSync(module, 'utf8') === text)) continue;
+        fs.writeFileSync(module, text);
+        fs.writeFileSync(path.join(packages, 'vscodroid.pth'), 'import vscodroid_pio_arm64\n');
+    }
+}
+
 async function output(command, cwd) {
     let text = '';
     const code = await linux.run(command, { cwd, onOutput: (d) => { text += d; } });
@@ -159,8 +172,11 @@ async function pio(args, tools) {
         return tools.devices(rest.includes('--json-output'));
     }
     if (command === 'device' && words[0] === 'monitor') return monitor(dir, options, tools);
-    // The first thing the extension runs, so a Python that an app update replaced is told again.
-    if (args[0] === '--help' && linux.has('platformio')) announce();
+    if (linux.has('platformio')) {
+        prepare();
+        // The first thing the extension runs, so a Python that an app update replaced is told again.
+        if (args[0] === '--help') announce();
+    }
     if (command !== 'run') return linux.run(['pio', ...args]);
 
     const targets = values(options, '-t', '--target');
