@@ -1,12 +1,22 @@
 # Báo cáo thử trên Galaxy Tab S8
 
-Thử đêm 25/12/2026 trên Galaxy Tab S8 (SM-X700, Android 16) cắm cáp vào laptop, gói `com.vscodroid.debug`. Chỉ ghi điều đã thấy trên máy. Mục nào chưa thử thì ghi là chưa thử.
-
-> Bản nháp, còn đang thử tiếp.
+Thử đêm 25/12/2026 trên Galaxy Tab S8 (SM-X700, Android 16, 8 GB RAM) cắm cáp vào laptop, gói `com.vscodroid.debug`. Chỉ ghi điều đã thấy trên máy. Mục nào chưa thử thì ghi là chưa thử.
 
 ## Tóm tắt
 
-Ứng dụng mở được, không sập, và build được cả ba mẫu ngay trên máy tính bảng. Claude Code và PlatformIO IDE đều cài và mở được. Chưa nạp code vào mạch thật nào.
+- Ứng dụng mở được, không tự sập lần nào, và build được cả ba mẫu STM32F407 và ESP32 ngay trên máy tính bảng.
+- Claude Code 2.1.358 và PlatformIO IDE 3.3.4 cài và mở được. Claude Code dừng ở màn hình đăng nhập.
+- Đã sửa 21 lỗi hoặc chỗ bất tiện, liệt kê ở dưới kèm commit.
+- Build ESP32 từ đầu giảm từ 83 giây xuống 31 giây.
+- **Chưa nạp code vào mạch thật nào.** Đây là phần lớn nhất còn phải thử.
+
+## Việc bạn phải tự làm
+
+1. **Cắm mạch và bấm Upload.** Đồng ý khi Android hỏi quyền USB. Thử cả ST-LINK với STM32 và cổng USB của ESP32, rồi mở Serial monitor.
+2. **Đăng nhập Claude Code** và chọn có tin thư mục dự án hay không. Tôi không trả lời thay câu hỏi này.
+3. **Trả lời hộp hỏi quyền thông báo.** Nó hiện mỗi lần mở lại ứng dụng vì tôi chỉ đóng bằng nút Back.
+4. **Để ứng dụng hiện trên màn hình khi build** (toàn màn hình hoặc chia đôi). Khi bị ứng dụng khác che, cùng một bản build lâu gấp gần bốn lần.
+5. Nếu cần chỗ trống: các lần thử của tôi để lại bộ biên dịch cho ESP32-C3, ESP-IDF và STM32 Arduino. Lớn nhất là `toolchain-riscv32-esp` (3 GB), `framework-arduinoststm32` (692 MB) và `framework-espidf` (558 MB), trong `~/.platformio/packages`. Xóa thư mục nào thì lần build cần tới nó sẽ tải lại.
 
 ## Điều chạy được
 
@@ -14,20 +24,137 @@ Thử đêm 25/12/2026 trên Galaxy Tab S8 (SM-X700, Android 16) cắm cáp vào
 |------|---------|
 | Cài đặt lần đầu | 9,1 giây, không cần thao tác gì |
 | Mở lại ứng dụng tới khi dùng được | 5,7 giây |
+| Cài đè APK mới của `tab-s8` | 9 giây, dự án giữ nguyên từng byte |
 | Terminal | bash, Node 24.24.0, Python 3.14.11, git 2.98.0 |
 | `droidflash list` khi chưa cắm mạch | "Nothing is plugged in." |
 | `droidflash linux install platformio stm32` | 2 phút 14 giây (Arm GCC 14.2.1), Debian chiếm khoảng 1,6 GB |
+| Mạng | `git clone`, `npm install express`, `pip install requests` đều xong trong 4 giây |
+| Bộ công cụ C/C++ của ứng dụng | cài 13 giây; `clangd` gợi ý code và không báo lỗi giả ở năm loại dự án |
+| Ứng dụng bị hệ thống tắt (tôi tắt thử bằng `kill -9`) | tự mở lại sau 3,4 giây, chữ chưa lưu còn nguyên |
+| Trang web bên trong bị sập (tôi cố ý) | tự phục hồi sau 1,6 giây, chữ chưa lưu còn nguyên |
+| Chuột, bánh xe, bút, chạm giữ, vuốt, gõ Telex, Ctrl+C, Ctrl+V | chạy |
 
-### Build ba mẫu
+### Build
 
-| Mẫu | Lần đầu | Lần hai | Firmware |
-|-----|---------|---------|----------|
-| STM32F407 (PlatformIO) | 132 giây, gồm cả tải GCC 9.3.1 và HAL | 5 giây | 1.584 byte |
-| STM32F407 (CMake) | khoảng 3 giây | chưa đo riêng | chưa ghi |
-| ESP32 (PlatformIO) | 408 giây, gồm cả tải | 8 giây | 291.728 byte |
+| Dự án | Lần đầu | Build lại từ đầu | Không đổi gì | Firmware |
+|-------|---------|------------------|--------------|----------|
+| Mẫu STM32F407 (PlatformIO) | 132 giây, gồm cả tải | 13 đến 14 giây | 5 giây | 1.584 byte |
+| Mẫu STM32F407 (CMake) | 3 giây | 3 giây | chưa đo riêng | 1.272 byte |
+| Mẫu ESP32 (PlatformIO) | 408 giây, gồm cả tải | 31 giây (trước khi sửa: 83) | 4 giây | 291.728 byte |
+| ESP32-C3 | 219 giây | chưa đo riêng | chưa đo riêng | 319.584 byte |
+| STM32 Arduino, có SSD1306 và ArduinoJson | 5 phút 23 giây, gồm cả tải | 40 giây (trước khi sửa: 47) | chưa đo riêng | 39.748 byte |
+| Kiểu CubeMX, CMake và HAL (tôi tự dựng) | 10 đến 13 giây | 10 giây | chưa đo riêng | chưa ghi |
+| Kiểu CubeMX, Makefile và HAL (tôi tự dựng) | 14 giây | 11 giây | chưa đo riêng | 7.296 byte |
 
-Build lại STM32F407 từ đầu, khi đã có sẵn trình biên dịch: 16 giây.
+Hai dự án kiểu CubeMX do tôi tự dựng theo cấu trúc của CubeMX, không phải dự án xuất từ CubeMX thật.
+
+Upload và Serial monitor khi chưa cắm mạch báo rõ lý do, ví dụ: "No ST-LINK is plugged in and no STM32 is in its USB bootloader" và "No serial port is plugged in. Check the cable: many carry power and no data."
 
 ![Build STM32F407](docs/screenshots/tab-s8/stm32-build.jpg)
 
 ![Build ESP32](docs/screenshots/tab-s8/esp32-build.jpg)
+
+![Gợi ý code của HAL](docs/screenshots/tab-s8/completion.jpg)
+
+### Extension
+
+| Extension | Phiên bản | Kết quả |
+|-----------|-----------|---------|
+| Claude Code | 2.1.358 | mở được, dừng ở màn hình đăng nhập |
+| PlatformIO IDE | 3.3.4 | nút Build chạy, Home mở được và tạo, mở dự án được |
+
+![Claude Code](docs/screenshots/tab-s8/claude-code.jpg)
+
+![PlatformIO Home](docs/screenshots/tab-s8/platformio-home.jpg)
+
+## RAM và độ mượt
+
+Cộng PSS của mọi tiến trình của ứng dụng, tính cả WebView. Máy có 7,1 GB dùng được.
+
+| Lúc đo | Bản đầu tiên (1h) | Bản `3eace5f5` (4h20) | Còn trống, bản `3eace5f5` |
+|--------|-------------------|-----------------------|---------------------------|
+| Vừa mở, dự án STM32 cũ tự mở lại | 814 MB, 6 tiến trình | 877 MB, 8 tiến trình | 1.844 MB |
+| Mở dự án STM32 và một file C | 845 MB, 7 tiến trình | như dòng trên | như dòng trên |
+| Đang build STM32 | 804 MB, 11 tiến trình | 942 MB, 12 tiến trình | 1.807 MB |
+| Ngay sau khi build | 733 MB | 820 MB, 8 tiến trình | 1.939 MB |
+| Để yên 10 phút | 708 MB, 7 tiến trình | 825 MB, 10 tiến trình, có PlatformIO Home đang mở | 1.853 MB |
+
+Bản `3eace5f5` được đo khi `clangd` đang đọc dự án (117 MB) và có thêm terminal. Hai cột vì vậy không so trực tiếp với nhau được. Hai extension Claude Code và PlatformIO IDE chiếm khoảng 150 đến 170 MB: ở bản đầu tiên, tắt chúng thì build STM32 còn 631 đến 659 MB.
+
+- Build ESP32 với khung Claude Code đang mở cạnh bên: 1.160 MB, 14 tiến trình. Bộ nhớ còn trống thấp nhất thấy được lúc build là 1.543 MB.
+- Cuộn và gõ ở 120 Hz: nửa số khung hình xong trong 8,3 ms, 95% trong 8,4 ms, 99% trong 16,7 ms.
+- Số tiến trình cao nhất lúc build là 40, nhiều hơn mức 32 của Android. Không build nào bị ngắt, vì giới hạn này **đã tắt sẵn** trên máy bạn. Tôi không đổi cài đặt nào.
+- Tăng số việc chạy song song không làm build nhanh hơn: ESP32 mất 80 đến 84 giây với 3, 4, 6 hay 8 việc (đo trước khi sửa). Nút thắt là `proot`, một tiến trình duy nhất.
+
+## Màn hình
+
+- **Ngang:** không thấy chỗ nào bị che.
+- **Chia đôi:** dùng được. Thanh trạng thái từng mất nửa bên phải, đã sửa.
+- **Dọc:** chỉ thử bằng cách giả lập kích thước trang, chưa xoay máy thật.
+- **Bàn phím ảo:** chưa thử, vì bàn phím Book Cover đang gắn.
+
+![Nửa màn hình](docs/screenshots/tab-s8/split-screen.jpg)
+
+## Điều hỏng và đã sửa
+
+| Thấy gì | Cách sửa | Commit |
+|------------------|----------|--------|
+| Mọi lệnh `droidflash linux` dừng với `liblog.so: cannot open shared object file` | chương trình trong Debian không còn nhận thư viện của ứng dụng | `e48c3b2d` |
+| `npm`, `npx`, `git submodule` dừng với `unable to open file "/system/bin/sh"` | chạy thẳng chương trình của hệ thống | `a771ba38` |
+| Mỗi lần build hiện cảnh báo đỏ "Too many phantom processes" | im lặng khi Android đã tắt giới hạn | `03cec52e` |
+| Nửa phải thanh trạng thái biến mất khi màn hình hẹp | nửa trái chiếm tối đa ba phần năm và cuộn được | `87dd3524` |
+| Chạm vào chữ trong danh sách chọn nhiều mục không đánh dấu được | chạm vào chữ cũng tính | `a8a5e242` |
+| Dự án ESP32 tải thừa 3,1 GB trình biên dịch RISC-V | mỗi chip chỉ tải bộ nó cần | `75ae50ed` |
+| Mục Extensions không có PlatformIO IDE chính thức | cài từ **Embedded: Install Compilers** | `8d35959a` |
+| Mọi mẫu đầy lỗi giả, không gợi ý được `<string.h>` | build xong thì báo cho `clangd` biết chỗ để header | `2d83a8d0`, `7b54430d`, `e1703488` |
+| Lỗi giả còn nguyên sau lần build đầu (21 lỗi trong một `main.c`) | `clangd` khởi động lại khi thông tin dự án đổi | `e418097e`, `31f3e14b`, `3eace5f5` |
+| PlatformIO Home tạo dự án ở thư mục không mở được | dự án mới vào thư mục dự án của ứng dụng | `89e34a92` |
+| PlatformIO Home không mở được dự án: `IDE agent is not started` | bỏ phần proxy riêng của extension | `9af8bece` |
+| PlatformIO đòi gỡ `clangd` | bỏ `clangd` khỏi danh sách gỡ | `febb1def` |
+| Đóng terminal mà trình biên dịch vẫn chạy ngầm | build dừng cùng terminal | `fe94d9ed` |
+| Lệnh git báo `'sh-i18n--envsubst' is not a git command` | shell tự điền thông báo | `606b37ea` |
+| Ctrl+P, F1, Esc, Tab không ăn với phím không có mã quét | tự điền mã phím | `bf7530a2`, `aafa8cdc` |
+| Gõ nhầm vào header thư viện là sửa luôn thư viện | các tệp đó mở ở chế độ chỉ đọc | `8b950fc5` |
+| Dự án CMake mất nút Build khi có PlatformIO IDE | chỉ ẩn nút ở dự án PlatformIO | `fc4c8f42` |
+| Build dừng với `Does not match the generator used previously` | tôn trọng cấu hình có sẵn | `1b87df58` |
+| Build ESP32 mất 83 giây | đọc danh sách tệp mỗi thư mục một lần thay vì hỏi `proot` từng header | `f0518bc3` |
+| Cài trình biên dịch dừng hẳn khi máy chủ báo bận (`The download answered 503`, gặp trên GitHub) | chờ rồi tải tiếp từ chỗ dở | `88cf989b` |
+| Bấm Build ngay khi mở dự án báo `command 'platformio-ide.build' not found` | cú bấm được giữ lại và chạy khi PlatformIO sẵn sàng | `8558f995` |
+
+Về bản tăng tốc ESP32: 556 tệp đối tượng của năm dự án được so với khi không dùng nó. 554 tệp giống từng byte; hai tệp còn lại ghi giờ build nên lần nào cũng khác.
+
+## Điều còn vướng
+
+- **Build khi ứng dụng bị che:** STM32 mất 53 đến 55 giây thay vì 14. Android dồn ứng dụng vào bốn nhân chậm; ứng dụng không đổi được điều này. Chia đôi màn hình thì không bị.
+- **Ctrl+Space** không mở gợi ý: Android giữ phím này. Dùng **Ctrl+I**.
+- **Khóa ký:** APK của nhánh `tab-s8-device` không cài đè được lên bản đang có. Chỉ dùng APK của nhánh `tab-s8`.
+- PlatformIO IDE thỉnh thoảng hiện lời mời chấm điểm. Tôi để nguyên.
+
+## Chưa thử
+
+- Nạp code, Serial monitor và gỡ lỗi với mạch thật.
+- Claude Code sau khi đăng nhập.
+- Bàn phím ảo, xoay máy thật, tắt màn hình khi đang build.
+- Dự án trên bộ nhớ dùng chung hoặc thẻ nhớ.
+- Bản APK tối ưu `com.vscodroid.tabs8`.
+
+## Phiên bản trên máy và kết quả GitHub
+
+Trên máy đang là APK của nhánh `tab-s8`, commit `3eace5f5`, cài đè lúc 4h16. Tôi chép thêm ba bản sửa sau đó vào phần extension đã cài: `f0518bc3`, `8558f995` và `88cf989b`. Vì vậy máy đang có đủ mọi bản sửa trong bảng trên.
+
+Khi cài APK mới hơn, hãy chọn bản có ba commit này. Bản cũ hơn sẽ ghi đè phần extension và mất chúng.
+
+| Commit | Kết quả trên GitHub |
+|--------|---------------------|
+| `3eace5f5` | đạt toàn bộ: APK, phép thử Kotlin, ba mẫu, mọi phép kiểm tra |
+| `86fec4ad` | ba mẫu và mọi phép kiểm tra đạt, APK đã build; phép thử Kotlin còn chạy lúc viết |
+| `8558f995` | phép kiểm tra đạt; job mẫu dừng vì máy chủ tải Debian báo 503, từ đó có bản sửa `88cf989b` |
+| `b1b7408c` | phép kiểm tra đạt; phần còn lại còn chạy lúc viết |
+
+## Những việc tôi đã làm trên máy bạn
+
+- Chỉ cài và cài đè `com.vscodroid.debug`. Không gỡ ứng dụng nào, không đổi cài đặt hệ thống.
+- Khi thử chia đôi màn hình, ứng dụng CAD của bạn hiện lên trong chốc lát. Tôi cũng mở Cài đặt cạnh ứng dụng và mở hộp chọn thư mục của Android. Tôi không thay đổi gì ở cả ba.
+- Có lúc lệnh thử của tôi gõ nhầm vào header `stm32f4xx_hal.h` của ST và được tự lưu. Tôi đã xóa phần đó, tệp giống hệt bản của ST. Vì chuyện này mà các tệp thư viện giờ chỉ đọc.
+- Tôi cố ý làm sập trang web bên trong và tắt tiến trình của ứng dụng, mỗi thứ một lần. Tôi cũng tạm tắt rồi bật lại vài extension để đo RAM, và xóa nhật ký `logcat` một lần.
+- Dự án và tệp thử của tôi đã xóa. Còn lại ba mẫu: `pio-stm32f407`, `stm32f407-cmake`, `pio-esp32`. Tên các dự án thử có thể còn trong danh sách mở gần đây.
