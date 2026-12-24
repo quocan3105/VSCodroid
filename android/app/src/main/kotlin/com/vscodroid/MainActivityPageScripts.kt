@@ -3084,6 +3084,14 @@ internal fun MainActivity.injectTouchTargetCSS() {
                 // reachable.
                 '  .part.statusbar > .right-items { flex-wrap: nowrap !important; overflow-x: auto !important; scrollbar-width: none !important; min-width: 0 !important; }',
                 '  .part.statusbar > .right-items::-webkit-scrollbar { display: none !important; }',
+                // The left-hand entries do not shrink, so an extension with many of them
+                // took the whole bar: PlatformIO IDE's come to 736px, and a tablet held
+                // upright (753px) or half of its screen left the right-hand row 1px and 0px,
+                // with the bell, the language mode and Ln/Col in it. They keep their width
+                // up to three fifths of the bar and scroll beyond that, as the others do.
+                '  .part.statusbar > .left-items { flex-wrap: nowrap !important; flex-shrink: 0 !important; max-width: 60% !important; overflow-x: auto !important; scrollbar-width: none !important; }',
+                '  .part.statusbar > .left-items::-webkit-scrollbar { display: none !important; }',
+                '  .part.statusbar > .right-items { margin-left: auto !important; }',
                 '  .context-view .action-item { min-height: 40px !important; }',
                 '  .context-view .monaco-menu .action-menu-item { height: auto !important; min-height: 40px !important; }',
                 '  .context-view .action-label:not(.separator) { max-height: none !important; padding: 6px 12px 6px 2em !important; }',
@@ -3271,12 +3279,21 @@ internal fun MainActivity.injectTouchTargetCSS() {
 
             // A pan that starts on a status bar entry is taken by the workbench's gesture
             // layer, so the browser never scrolls the row itself: the touch events stop
-            // before the bubble phase and no pointercancel follows. The row is row-reverse,
-            // so scrollLeft runs from 0 at its right end down to minus the overflow.
+            // before the bubble phase and no pointercancel follows. The right-hand row is
+            // row-reverse, so its scrollLeft runs from 0 at its right end down to minus the
+            // overflow. The left-hand one is a plain row, from 0 up to the overflow.
             // Off-screen items stay visible in the accessibility tree and keyboard focus
             // order, and focusing any item brings it into view.
             var STRIP_SELECTOR = '.part.statusbar > .right-items';
-            var focusedStrip = null;
+            var LEFT_STRIP_SELECTOR = '.part.statusbar > .left-items';
+            var focusedStrips = [];
+            var leftStrip = null;
+            function scrollStripTo(row, left) {
+                var overflow = Math.max(0, row.scrollWidth - row.clientWidth);
+                row.scrollLeft = row === leftStrip
+                    ? Math.max(0, Math.min(overflow, left))
+                    : Math.max(-overflow, Math.min(0, left));
+            }
             function scrollItemIntoStrip(row, target) {
                 if (!row || !target || typeof row.getBoundingClientRect !== 'function') return;
                 var item = target.closest ? target.closest('.statusbar-item') : target;
@@ -3284,42 +3301,51 @@ internal fun MainActivity.injectTouchTargetCSS() {
                 var sr = row.getBoundingClientRect();
                 if (!(sr.width > 0)) return;
                 var ir = item.getBoundingClientRect();
-                var overflow = Math.max(0, row.scrollWidth - row.clientWidth);
                 if (ir.left < sr.left) {
-                    row.scrollLeft = Math.max(-overflow, Math.min(0, row.scrollLeft + (ir.left - sr.left)));
+                    scrollStripTo(row, row.scrollLeft + (ir.left - sr.left));
                 } else if (ir.right > sr.right) {
-                    row.scrollLeft = Math.max(-overflow, Math.min(0, row.scrollLeft + (ir.right - sr.right)));
+                    scrollStripTo(row, row.scrollLeft + (ir.right - sr.right));
                 }
             }
-            function attachStatusStrip() {
-                if (typeof document.querySelector !== 'function') return false;
-                var row = document.querySelector(STRIP_SELECTOR);
+            function attachStrip(selector) {
+                var row = document.querySelector(selector);
                 if (!row) return false;
-                if (row !== focusedStrip && typeof row.addEventListener === 'function') {
-                    focusedStrip = row;
+                if (selector === LEFT_STRIP_SELECTOR) leftStrip = row;
+                if (focusedStrips.indexOf(row) === -1 && typeof row.addEventListener === 'function') {
+                    focusedStrips.push(row);
                     row.addEventListener('focusin', function(e) {
                         scrollItemIntoStrip(row, e.target);
                     });
                 }
                 return true;
             }
-            if (!attachStatusStrip() && typeof MutationObserver === 'function' && document.body) {
+            function attachStatusStrips() {
+                if (typeof document.querySelector !== 'function') return false;
+                var right = attachStrip(STRIP_SELECTOR);
+                return attachStrip(LEFT_STRIP_SELECTOR) && right;
+            }
+            if (!attachStatusStrips() && typeof MutationObserver === 'function' && document.body) {
                 var bootObs = new MutationObserver(function() {
-                    if (attachStatusStrip()) bootObs.disconnect();
+                    if (attachStatusStrips()) bootObs.disconnect();
                 });
                 bootObs.observe(document.body, { childList: true, subtree: true });
             }
             var strip = null, startX = 0, startLeft = 0;
             window.addEventListener('touchstart', function(e) {
-                strip = e.touches.length === 1 && e.target.closest
-                    ? e.target.closest(STRIP_SELECTOR) : null;
+                strip = null;
+                if (e.touches.length === 1 && e.target.closest) {
+                    strip = e.target.closest(STRIP_SELECTOR);
+                    if (!strip) {
+                        strip = e.target.closest(LEFT_STRIP_SELECTOR);
+                        if (strip) leftStrip = strip;
+                    }
+                }
                 if (strip) { startX = e.touches[0].clientX; startLeft = strip.scrollLeft; }
             }, { capture: true, passive: true });
             window.addEventListener('touchmove', function(e) {
                 if (!strip) return;
                 if (e.touches.length !== 1) { strip = null; return; }
-                var overflow = strip.scrollWidth - strip.clientWidth;
-                strip.scrollLeft = Math.max(-overflow, Math.min(0, startLeft - (e.touches[0].clientX - startX)));
+                scrollStripTo(strip, startLeft - (e.touches[0].clientX - startX));
             }, { capture: true, passive: true });
             var endPan = function() { strip = null; };
             window.addEventListener('touchend', endPan, { capture: true, passive: true });

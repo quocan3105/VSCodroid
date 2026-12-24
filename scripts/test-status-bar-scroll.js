@@ -1,5 +1,5 @@
 /**
- * Self-check for the status bar's right-hand entries on a narrow touch screen.
+ * Self-check for the status bar's entries on a narrow touch screen.
  *
  *   node scripts/test-status-bar-scroll.js
  *
@@ -19,20 +19,26 @@
  * is 0 at the right end and goes negative towards the hidden entries, so a finger
  * moving right must make it more negative, and neither end may be passed.
  *
+ * The left-hand entries are a plain row, from 0 up to the overflow. They did not shrink,
+ * and with PlatformIO IDE's among them (736px, measured on a Galaxy Tab S8) an upright
+ * tablet left the right-hand row 1px and half a screen left it none. Now they scroll too.
+ *
  * Only the script is exercised. The stylesheet text is checked for the rule and for
  * being inside the coarse-pointer block, and nothing here lays it out: whether the
  * row really scrolls in Chromium is a device fact.
  *
  * NEGATIVE CONTROL, measured, each by editing the script and running this: flipping
- * the sign of the finger's distance fails six cases; dropping the clamp at the last
+ * the sign of the finger's distance fails ten cases; dropping the clamp at the last
  * hidden entry fails two and dropping the clamp at the right end fails one; leaving
  * the pan running after touchend and touchcancel fails the case that lifts the finger;
  * registering the listeners without the capture phase, or without passive, fails the
  * case that reads their options; looking the row up by `.right-items` alone fails
- * seven; not ending the pan when a second finger comes down fails that case, and
+ * eleven; not ending the pan when a second finger comes down fails that case, and
  * accepting a pan that starts with two fingers fails its own; removing the stylesheet
  * rule, or its `min-width: 0`, fails the first case; dropping the touchcancel
- * listener fails three.
+ * listener fails three; giving the left-hand row the right-hand one's ends fails three;
+ * not looking it up at touchstart fails two; not listening for its focus fails one;
+ * removing its stylesheet rule, or the `max-width` in it, fails the case that reads it.
  *
  * Extraction is deliberately strict. If the raw string moves or changes shape this
  * fails saying so, rather than quietly checking an empty string.
@@ -49,6 +55,7 @@ const MAIN_ACTIVITY = path.join(
 );
 
 const STRIP_SELECTOR = '.part.statusbar > .right-items';
+const LEFT_STRIP_SELECTOR = '.part.statusbar > .left-items';
 
 /**
  * The body of the raw string in `injectTouchTargetCSS()`, with the indentation
@@ -98,6 +105,8 @@ function makePage({ scrollWidth = 665, clientWidth = 273 } = {}) {
             return selector === STRIP_SELECTOR ? strip : null;
         },
     };
+    const leftStrip = { scrollWidth: 736, clientWidth: 442, scrollLeft: 0 };
+    const leftEntry = { closest: (selector) => (selector === LEFT_STRIP_SELECTOR ? leftStrip : null) };
     const elsewhere = { closest() { return null; } };
     const document = {
         getElementById: (id) => appended.find((e) => e.id === id) || null,
@@ -109,7 +118,7 @@ function makePage({ scrollWidth = 665, clientWidth = 273 } = {}) {
     };
     const context = vm.createContext({ window, document });
     return {
-        strip, entry, elsewhere, listeners, appended, asked,
+        document, strip, entry, leftStrip, leftEntry, elsewhere, listeners, appended, asked,
         run: () => vm.runInContext(SCRIPT, context),
         fire(type, event) {
             for (const l of listeners.filter((x) => x.type === type)) l.fn(event);
@@ -156,6 +165,58 @@ check('the stylesheet keeps the entries on one row, inside the coarse-pointer bl
         css.includes(STRIP_SELECTOR + '::-webkit-scrollbar') && css.includes('display: none'),
         'webkit scrollbar must stay hidden on the status strip',
     );
+});
+
+check('the stylesheet leaves the right-hand entries room beside many left-hand ones', () => {
+    const page = makePage();
+    page.run();
+    const css = page.appended[0].textContent;
+    const rule = css.indexOf(LEFT_STRIP_SELECTOR + ' {');
+    assert.ok(rule > css.indexOf('@media (pointer: coarse) {'), 'the rule is missing, or sits before the coarse-pointer block');
+    const declarations = css.slice(rule, css.indexOf('}', rule));
+    // `flex-shrink: 0` with `max-width`: a few entries keep their width on a phone.
+    for (const d of ['flex-wrap: nowrap', 'flex-shrink: 0', 'max-width: 60%', 'overflow-x: auto', 'scrollbar-width: none']) {
+        assert.ok(declarations.includes(d), `the rule lost ${d}`);
+    }
+});
+
+check('a finger moving left scrolls the left-hand row to its hidden entries, and it stops at both ends', () => {
+    const page = makePage();
+    page.run();
+    page.fire('touchstart', touches(page.leftEntry, 400));
+    page.fire('touchmove', touches(page.leftEntry, 300));
+    assert.strictEqual(page.leftStrip.scrollLeft, 100);
+    page.fire('touchmove', touches(page.leftEntry, -900));
+    assert.strictEqual(page.leftStrip.scrollLeft, 736 - 442, 'the row passed its right end');
+    page.fire('touchmove', touches(page.leftEntry, 900));
+    assert.strictEqual(page.leftStrip.scrollLeft, 0, 'the row passed its left end');
+    page.fire('touchend', touches(page.leftEntry));
+    assert.strictEqual(page.strip.scrollLeft, 0, 'the right-hand row moved too');
+});
+
+check('the right-hand row keeps its own ends after the left-hand one was moved', () => {
+    const page = makePage();
+    page.run();
+    drag(page, page.leftEntry, 400, 300);
+    drag(page, page.entry, 200, 300);
+    assert.strictEqual(page.strip.scrollLeft, -100);
+    assert.strictEqual(page.leftStrip.scrollLeft, 100);
+});
+
+check('focus on a hidden left-hand entry scrolls it into view', () => {
+    const page = makePage();
+    const heard = [];
+    const left = page.leftStrip;
+    left.addEventListener = (type, fn) => heard.push({ type, fn });
+    left.getBoundingClientRect = () => ({ left: 8, right: 450, width: 442 });
+    page.document.querySelector = (selector) => ({ [STRIP_SELECTOR]: page.strip, [LEFT_STRIP_SELECTOR]: left })[selector] || null;
+    page.run();
+    const item = { getBoundingClientRect: () => ({ left: 688 - left.scrollLeft, right: 744 - left.scrollLeft, width: 56 }) };
+    item.closest = () => item;
+    assert.deepStrictEqual(heard.map((l) => l.type), ['focusin']);
+    heard[0].fn({ target: item });
+    assert.strictEqual(left.scrollLeft, 294);
+    assert.ok(item.getBoundingClientRect().right <= 450, 'the focused entry stayed cut off');
 });
 
 check('four listeners on the window, in the capture phase and passive', () => {
