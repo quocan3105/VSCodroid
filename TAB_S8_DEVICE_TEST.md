@@ -41,11 +41,13 @@ Thứ tự ưu tiên khi thiếu thời gian:
 
 Khoảng mỗi giờ `git fetch` rồi `git merge origin/tab-s8` vào nhánh laptop để nhận bản sửa. Không đẩy thẳng lên `tab-s8`, không force push.
 
-## Lưu ý đã biết (0h55 ngày 25/12)
+## Lưu ý đã biết (2h00 ngày 25/12)
 
-- Mọi phép thử Kotlin đạt trên GitHub (30 phút mỗi lần, chạy sau khi APK đã tải lên, nên không cần chờ chúng để lấy APK).
-- Cả ba mẫu biên dịch được trên máy arm64 của GitHub, nạp vào mạch giả lập và đọc lại khớp. Phần biên dịch chỉ vài giây; lần đầu mất 15 phút cho mỗi nền tảng vì kho PlatformIO tải chậm, có lúc báo 504 rồi tự thử lại. Đừng coi đó là treo.
-- Commit `e48c3b2d` của laptop đã được gộp vào `tab-s8`.
+- Mọi commit của laptop tới `c448444e` đã được soát, chạy đủ 83 phép kiểm tra và gộp vào `tab-s8`.
+- **APK cài đè được lên máy** là bản của nhánh `tab-s8` (khóa ký giống bản đang cài). Sau mỗi lần gộp, lấy bản mới nhất từ lần chạy của nhánh đó, cài đè rồi thử lại các bản sửa Kotlin và C (thanh trạng thái, danh sách chọn, `/system/bin/sh`), vì trước đó chúng chỉ được thử tạm.
+- Hai phép thử `PhantomLimitTest` hỏng trên GitHub vì gọi qua `buildProcessEnvironment`; đã sửa ở `tab-s8`. Hãy gộp `tab-s8` trước khi sửa tiếp hai file đó.
+- Mọi phép thử Kotlin mất 35 phút mỗi lần, chạy sau khi APK đã tải lên, nên không cần chờ chúng để lấy APK. Gom commit rồi đẩy một lần, để không có quá nhiều lần build xếp hàng.
+- Lần build đầu tiên trên GitHub mất 15 phút cho mỗi nền tảng vì kho PlatformIO tải chậm, có lúc báo 504 rồi tự thử lại.
 - Trên Debian arm64 thật, cài trình biên dịch mất 68 giây. Trên máy tính bảng sẽ lâu hơn.
 - PlatformIO không có GCC 7 cho arm64, nên `lib/pio_arm64.py` đổi sang GCC 9.3. Lần build STM32 đầu tiên phải tải bản này và HAL của ST.
 - Android không cho chạy file trong bộ nhớ ứng dụng. Trình biên dịch chỉ chạy qua `droidflash linux run` (proot). Lỗi `Permission denied` khi chạy trực tiếp là bình thường.

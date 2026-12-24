@@ -12,7 +12,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: tab-s8-${{ github.sha }}
+  # With the branch in it: the same commit on the other branch is another signing key.
+  group: tab-s8-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 permissions:

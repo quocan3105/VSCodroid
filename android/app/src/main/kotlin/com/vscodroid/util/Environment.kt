@@ -354,7 +354,7 @@ object Environment {
      * process restrictions" in the developer options, or the same over adb. Not a constant of the
      * SDK, and a device that refuses to say has the limit: the server starts either way.
      */
-    private fun isPhantomLimitOff(context: Context): Boolean = try {
+    internal fun isPhantomLimitOff(context: Context): Boolean = try {
         Settings.Global.getString(context.contentResolver, "settings_enable_monitor_phantom_procs") == "false"
     } catch (_: RuntimeException) {
         false
