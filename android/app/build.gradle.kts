@@ -445,6 +445,10 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
+            // A name of its own for a build that somebody signs themselves, which could not
+            // be installed over the one from Play. Unset, which is what release.yml builds,
+            // it changes nothing.
+            applicationIdSuffix = providers.gradleProperty("vscodroid.applicationIdSuffix").orNull
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

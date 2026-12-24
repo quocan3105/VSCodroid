@@ -96,8 +96,28 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
 
-      # After the upload: a failed test is to be read about, not to keep the APK back.
+      # The same app without the debugger in it and shrunk by R8. A package of its own, so it
+      # stands beside the one above and beside the one from Play.
+      - name: Build the optimised APK
+        working-directory: android
+        env:
+          VSCODROID_KEYSTORE_PASSWORD: android
+          VSCODROID_KEY_ALIAS: androiddebugkey
+          VSCODROID_KEY_PASSWORD: android
+        run: |
+          VSCODROID_KEYSTORE_FILE="$HOME/.android/debug.keystore" \
+            ./gradlew assembleRelease -Pvscodroid.applicationIdSuffix=.tabs8
+
+      - name: Upload the optimised APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: VSCodroid-Tab-S8-optimised
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
+
+      # After the uploads: a failed test is to be read about, not to keep an APK back.
       - name: Run unit tests
+        if: ${{ !cancelled() }}
         working-directory: android
         run: ./gradlew testDebugUnitTest
 
