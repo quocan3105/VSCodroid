@@ -444,7 +444,7 @@ test('a cross compiler\'s command is put into words that clangd knows', () => {
 });
 
 test('a build inside Debian leaves commands that clangd can follow outside', async () => {
-    const at = (...p) => path.join(TMP, 'clangd', ...p);
+    const at = (...p) => path.join(fs.realpathSync(TMP), 'clangd', ...p);
     const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode }); };
     write(at('linux/debian/usr/bin/env'), '');
     write(at('linux/debian/usr/include/newlib/string.h'), '');
@@ -453,9 +453,12 @@ test('a build inside Debian leaves commands that clangd can follow outside', asy
     // Two links, one from Debian's root, as its packages leave them.
     fs.symlinkSync('/etc/headers', at('linux/debian/usr/lib/arm-none-eabi/include'));
     fs.symlinkSync('../usr/include/newlib', at('linux/debian/etc/headers'));
+    // The folder's other name, which Android's own environment uses.
+    const alias = path.join(TMP, 'clangd-alias');
+    fs.symlinkSync(at(), alias);
     // ESP-IDF keeps the options in a file next to the build.
     write(at('cflags'), '-mthumb\n"-specs=/a b/pico.specs"\n');
-    const command = (compiler, file) => ({ directory: at(), file, command: `${compiler} @cflags -c ${file}` });
+    const command = (compiler, file) => ({ directory: `${alias}/project`, file, command: `${compiler} @../cflags -I${alias}/inc -c ${file}` });
     const written = [command('/usr/bin/arm-none-eabi-gcc', 'a.c'), command('/usr/bin/arm-none-eabi-g++', 'b.cpp'), command('/usr/bin/gcc', 'c.c')];
     write(at('says'), GCC_SAYS('arm-none-eabi', '/usr/lib/gcc/arm-none-eabi/14.2.1/../../../arm-none-eabi/include'));
     write(at('commands'), JSON.stringify(written));
@@ -469,9 +472,10 @@ esac
 `, 0o755);
     fs.mkdirSync(at('project'));
     const env = { ...process.env, HOME: at('home'), PREFIX: at('usr'), VSCODROID_LINUX_DIR: at('linux'), VSCODROID_PROOT: at('bin/proot') };
+    env.TERMUX_APP__DATA_DIR = alias;
     const result = await run(process.execPath, [CLI, 'linux', 'run', '--', 'make'], env, at('project'));
     assert.strictEqual(result.code, 3, 'the exit code is the one of the build');
-    const wanted = (compiler, file) => ({ directory: at(), file, arguments: [compiler, '--target=arm-none-eabi', '-fgnuc-version=14.2.1', '-mthumb', '-c', file,
+    const wanted = (compiler, file) => ({ directory: at('project'), file, arguments: [compiler, '--target=arm-none-eabi', '-fgnuc-version=14.2.1', '-mthumb', `-I${at('inc')}`, '-c', file,
         '-Wno-unknown-warning-option', '-nostdlibinc', '-isystem', at('linux/debian/usr/include/newlib')] });
     // Where the preset put it, and where clangd looks.
     for (const place of ['build/Debug', 'build']) {

@@ -98,6 +98,16 @@ async function ask(questions, cwd) {
     return text.split('@@ask').slice(1).map(parseAnswer);
 }
 
+/**
+ * The app's folder has two names, one a link to the other. clangd remembers which file included a
+ * header by the header's real path, and without a match a library's header opens with errors.
+ */
+function realNames() {
+    const dir = process.env.TERMUX_APP__DATA_DIR;
+    const real = dir && fs.existsSync(dir) ? fs.realpathSync(dir) : dir;
+    return real === dir ? (text) => text : (text) => text.split(`${dir}/`).join(`${real}/`);
+}
+
 const quoted = (words) => words.map((w) => `'${w.replace(/'/g, "'\\''")}'`).join(' ');
 
 /** Rewrites one file, unless it was already, or names no cross compiler. */
@@ -115,12 +125,15 @@ async function complete(file) {
     const answers = await ask([...known.values()], path.dirname(file));
     const byKey = new Map([...known.keys()].map((key, i) => [key, answers[i]]));
     for (const answer of byKey.values()) if (answer) answer.folders = answer.folders.map((f) => linux.outside(f));
+    const real = realNames();
     let changed = false;
     entries.forEach((entry, i) => {
         const answer = parsed[i] && byKey.get(parsed[i].key);
         if (!answer) return;
         delete entry.command;
-        entry.arguments = translate(parsed[i].words, answer);
+        entry.arguments = translate(parsed[i].words, answer).map(real);
+        entry.directory = real(entry.directory);
+        entry.file = real(entry.file);
         changed = true;
     });
     if (!changed) return false;
