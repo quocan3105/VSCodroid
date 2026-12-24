@@ -3,6 +3,7 @@ package com.vscodroid.util
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.system.Os
 import com.vscodroid.setup.ToolchainManager
 import java.io.File
@@ -341,7 +342,22 @@ object Environment {
             )
             else emptyMap()
 
-        return base + bundleOverrides + toolchainEnv
+        // Read by the process monitor extension, which warns about a limit that may be off.
+        val phantomLimit =
+            if (isPhantomLimitOff(context)) mapOf("VSCODROID_PHANTOM_LIMIT" to "off") else emptyMap()
+
+        return base + bundleOverrides + phantomLimit + toolchainEnv
+    }
+
+    /**
+     * Whether Android was told not to end child processes over its limit of 32: "Disable child
+     * process restrictions" in the developer options, or the same over adb. Not a constant of the
+     * SDK, and a device that refuses to say has the limit: the server starts either way.
+     */
+    private fun isPhantomLimitOff(context: Context): Boolean = try {
+        Settings.Global.getString(context.contentResolver, "settings_enable_monitor_phantom_procs") == "false"
+    } catch (_: RuntimeException) {
+        false
     }
 
     private fun getToolchainEnvironment(context: Context): MutableMap<String, String> {

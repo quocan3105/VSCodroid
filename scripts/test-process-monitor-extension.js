@@ -195,6 +195,15 @@ function snapshot(total, terminals, langservers, budget = { idle: 5, soft: 8, er
     );
 }
 
+// Android's limit is off: no count is a reason to warn, and it is one again without the setting.
+{
+    process.env.VSCODROID_PHANTOM_LIMIT = 'off';
+    const off = notificationFor(snapshot(21, 3, 2));
+    delete process.env.VSCODROID_PHANTOM_LIMIT;
+    assert.deepStrictEqual(off, [], 'a warning was raised although Android ends no process for the count');
+    assert.strictEqual(notificationFor(snapshot(21, 3, 2)).length, 1, 'nothing was raised at 21 with the limit on');
+}
+
 // The critical tier, same property.
 {
     const fourteen = notificationFor(snapshot(14, 3, 2));

@@ -193,6 +193,13 @@ function activate(context) {
     });
 }
 
+/**
+ * Whether the person turned Android's limit on child processes off, in the developer options
+ * or over adb. The app reads that at start. Nothing is killed for the count then, and a build,
+ * which is above the error budget from its first second, is no reason for a red warning.
+ */
+const unlimited = () => process.env.VSCODROID_PHANTOM_LIMIT === 'off';
+
 function updateStatusBar(snapshot) {
     const total = snapshot.total || 0;
     const tree = snapshot.tree || [];
@@ -206,8 +213,8 @@ function updateStatusBar(snapshot) {
     // a fresh install with nothing open. The fallbacks cover a snapshot written
     // before the budget carried them, which is only ever a stale file on disk.
     const budget = snapshot.budget || {};
-    const soft = budget.soft || 8;
-    const error = budget.error || 14;
+    const soft = unlimited() ? Infinity : budget.soft || 8;
+    const error = unlimited() ? Infinity : budget.error || 14;
     const idle = budget.idle || 5;
     if (total >= error) {
         statusBarItem.backgroundColor = new vscode.ThemeColor(
@@ -415,7 +422,7 @@ function showProcessTree() {
 
     outputChannel.appendLine(vscode.l10n.t('VSCodroid Process Tree ({0})', time));
     outputChannel.appendLine(vscode.l10n.t('Total phantom processes: {0}', s.total));
-    if (s.budget) {
+    if (s.budget && !unlimited()) {
         // Two numbers and not three. A `reclaim` threshold sat between them
         // while the monitor signalled idle servers at 24 processes; a snapshot
         // left on disk by that build still carries the field, and naming it
@@ -463,7 +470,7 @@ function showProcessTree() {
     const terminals = tree.filter(p => p.type === 'terminal' || p.type === 'tmux');
     // The same threshold the status item colours on, from the same place, so
     // advice appears exactly when the count is worth acting on.
-    if (s.total >= ((s.budget && s.budget.soft) || 8)) {
+    if (!unlimited() && s.total >= ((s.budget && s.budget.soft) || 8)) {
         outputChannel.appendLine('');
         outputChannel.appendLine(vscode.l10n.t('Recommendations:'));
         if (terminals.length > 2) {

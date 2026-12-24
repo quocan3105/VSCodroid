@@ -2,6 +2,7 @@ package com.vscodroid.util
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.provider.Settings
 import android.system.Os
 import io.mockk.every
 import io.mockk.mockk
@@ -9,6 +10,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -38,6 +40,29 @@ class EnvironmentTest {
         }
         every { context.applicationInfo } returns appInfo
         every { context.filesDir } returns mockFilesDir
+    }
+
+    /** The process monitor extension warns about a limit of Android's that the person may have turned off. */
+    @Nested
+    inner class PhantomLimitTest {
+
+        private fun limitWhenAndroidSays(answer: String?): String? {
+            mockkStatic(Settings.Global::class)
+            every { Settings.Global.getString(any(), "settings_enable_monitor_phantom_procs") } returns answer
+            return Environment.buildProcessEnvironment(context, 13337)["VSCODROID_PHANTOM_LIMIT"]
+        }
+
+        @AfterEach
+        fun unstubSettings() = unmockkStatic(Settings.Global::class)
+
+        @Test
+        fun `the server is told when the limit is off`() = assertEquals("off", limitWhenAndroidSays("false"))
+
+        @Test
+        fun `nothing is said when the limit is on or was never set`() {
+            assertNull(limitWhenAndroidSays("true"))
+            assertNull(limitWhenAndroidSays(null))
+        }
     }
 
     @Nested

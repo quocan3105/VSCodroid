@@ -291,7 +291,7 @@ M6 (Release)   → Play Store release
    - [x] 6 custom VSCodroid extensions:
      - `vscodroid.vscodroid-welcome-1.11.0`, welcome tab with quick actions
      - `vscodroid.vscodroid-saf-bridge-1.14.0`, SAF storage integration and device browser bridge
-     - `vscodroid.vscodroid-process-monitor-1.4.8`, phantom process monitoring
+     - `vscodroid.vscodroid-process-monitor-1.4.9`, phantom process monitoring
      - `vscodroid.vscodroid-serve-network-1.4.0`, local server browser picker and LAN address discovery
      - `vscodroid.vscodroid-editor-menus-1.0.0`, Select All in the editor context menu, declared without code so Ctrl+A never waits on an extension host
      - `vscodroid.vscodroid-embedded-1.0.0`, building, flashing and monitoring STM32 and ESP32 boards over USB
