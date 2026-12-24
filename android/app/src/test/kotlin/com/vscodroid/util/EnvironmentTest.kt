@@ -10,7 +10,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -46,22 +46,24 @@ class EnvironmentTest {
     @Nested
     inner class PhantomLimitTest {
 
-        private fun limitWhenAndroidSays(answer: String?): String? {
+        // Asked by itself and not through the whole environment, which needs the Play library
+        // that hands out toolchains, and that one does not load off a device.
+        private fun offWhenAndroidSays(answer: String?): Boolean {
             mockkStatic(Settings.Global::class)
             every { Settings.Global.getString(any(), "settings_enable_monitor_phantom_procs") } returns answer
-            return Environment.buildProcessEnvironment(context, 13337)["VSCODROID_PHANTOM_LIMIT"]
+            return Environment.isPhantomLimitOff(context)
         }
 
         @AfterEach
         fun unstubSettings() = unmockkStatic(Settings.Global::class)
 
         @Test
-        fun `the server is told when the limit is off`() = assertEquals("off", limitWhenAndroidSays("false"))
+        fun `the limit is off when Android says so`() = assertTrue(offWhenAndroidSays("false"))
 
         @Test
-        fun `nothing is said when the limit is on or was never set`() {
-            assertNull(limitWhenAndroidSays("true"))
-            assertNull(limitWhenAndroidSays(null))
+        fun `the limit is on when Android says so or was never asked`() {
+            assertFalse(offWhenAndroidSays("true"))
+            assertFalse(offWhenAndroidSays(null))
         }
     }
 
