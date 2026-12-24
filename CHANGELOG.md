@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - STM32 and ESP32 boards on the USB port can be flashed and monitored: `droidflash` in the terminal, and Build, Upload and Serial monitor buttons in a project for a chip. ST-LINK (SWD), the STM32 USB and serial bootloaders, and CP210x, CH340, FTDI and built-in USB serial ports are supported.
 - **Embedded: Install Compilers** installs PlatformIO, or Arm GCC with CMake for STM32CubeMX projects, in a small Debian that runs without root.
+- `clangd` completes code in those projects: a build tells it where the compiler inside Debian keeps its headers.
 
 ### Changed
 

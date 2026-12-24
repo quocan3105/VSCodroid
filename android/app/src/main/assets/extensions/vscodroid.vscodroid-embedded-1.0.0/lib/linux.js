@@ -133,6 +133,25 @@ function sharedPaths() {
 
 const within = (dir, places) => places.some((p) => dir === p || dir.startsWith(`${p}/`));
 
+/** The name outside of a path inside. Links are followed here, as one inside may begin at Debian's own root. */
+function outside(inside) {
+    const places = sharedPaths();
+    const parts = (p) => p.split('/').filter(Boolean);
+    let left = parts(inside);
+    let done = '/';
+    for (let links = 0; left.length && links < 40;) {
+        const next = path.posix.join(done, left.shift());
+        if (within(next, places)) return path.posix.join(next, ...left);
+        let link = null;
+        try { link = fs.readlinkSync(path.join(rootfs(), next)); } catch { /* Not a link. */ }
+        if (link === null) { done = next; continue; }
+        links++;
+        if (link.startsWith('/')) done = '/';
+        left = [...parts(link), ...left];
+    }
+    return path.join(rootfs(), done);
+}
+
 async function prootArgs(cwd) {
     const root = rootfs();
     const places = sharedPaths();
@@ -161,6 +180,8 @@ function guestEnv(extra) {
         // Outside the root, at the path the editor sees too, so it can follow an include into a framework.
         PLATFORMIO_CORE_DIR: path.join(os.homedir(), '.platformio'),
         PLATFORMIO_SETTING_ENABLE_TELEMETRY: 'no',
+        // For clangd, in the projects that do not ask for it themselves.
+        CMAKE_EXPORT_COMPILE_COMMANDS: 'ON',
     };
     for (const [key, value] of Object.entries(process.env)) {
         // The proxies are the app's own, which resolves names the way Android does.
@@ -314,4 +335,4 @@ async function install(names, { log = console.log, progress = () => {}, onOutput
 
 function remove() { fs.rmSync(base(), { recursive: true, force: true }); }
 
-module.exports = { SETS, base, rootfs, readState, has, run, install, remove, guestEnv, native, fetchTo, digest, capture };
+module.exports = { SETS, base, rootfs, outside, readState, has, run, install, remove, guestEnv, native, fetchTo, digest, capture };

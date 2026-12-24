@@ -23,6 +23,7 @@ const { fromHex, fromElf, loadFirmware } = require(path.join(EXTENSION, 'lib/fir
 const { ftdiDivisor } = require(path.join(EXTENSION, 'lib/serial'));
 const { parseLayout } = require(path.join(EXTENSION, 'lib/dfu'));
 const { parse, leading, flashJob } = require(path.join(EXTENSION, 'lib/pio'));
+const { split, parseAnswer, translate } = require(path.join(EXTENSION, 'lib/clangd'));
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'droidflash-'));
 process.on('exit', () => fs.rmSync(TMP, { recursive: true, force: true }));
@@ -78,9 +79,9 @@ async function bench(devices, work) {
     } finally { sim.kill('SIGKILL'); }
 }
 
-function run(command, args, env) {
+function run(command, args, env, cwd = TMP) {
     return new Promise((resolve) => {
-        const child = spawn(command, args, { env, cwd: TMP });
+        const child = spawn(command, args, { env, cwd });
         let output = '';
         child.stdout.on('data', (d) => { output += d; });
         child.stderr.on('data', (d) => { output += d; });
@@ -394,6 +395,61 @@ test('a command inside Debian starts without the libraries of the app', async ()
     assert.deepStrictEqual(args.slice(first - 3, first + 2),
         ['/usr/lib/ld-linux-aarch64.so.1', '--library-path', '/usr/lib/aarch64-linux-gnu', '/usr/bin/env', '-i']);
     assert.strictEqual(args.at(-1), 'make');
+});
+
+const GCC_SAYS = (target, ...folders) => `Using built-in specs.\nTarget: ${target}\n#include "..." search starts here:\n`
+    + `#include <...> search starts here:\n${folders.map((f) => ` ${f}\n`).join('')}End of search list.\n# 0 "<stdin>"\n`;
+
+test('a cross compiler\'s command is put into words that clangd knows', () => {
+    assert.deepStrictEqual(split(`gcc -DA=\\"x\\" '-DB=c d' "-DE=\\"f g\\"" -Ia\\ b  -c m.c`), ['gcc', '-DA="x"', '-DB=c d', '-DE="f g"', '-Ia b', '-c', 'm.c']);
+    assert.strictEqual(parseAnswer('sh: 1: arm-none-eabi-gcc: not found\n'), null);
+    // GCC's own folder is left out: clangd has a <stdarg.h> of its own, and cannot read GCC's.
+    const xtensa = parseAnswer(GCC_SAYS('xtensa-esp-elf', '/t/bin/../lib/gcc/xtensa-esp-elf/15.2.0/include', '/t/bin/../lib/gcc/xtensa-esp-elf/15.2.0/../../../../xtensa-esp-elf/include'));
+    assert.deepStrictEqual(xtensa, { target: 'xtensa-esp-elf', folders: ['/t/xtensa-esp-elf/include'] });
+    const end = ['-Wno-unknown-warning-option', '-isystem', '/inc'];
+    const seen = (target, ...words) => translate(['x-gcc', ...words], { target, folders: ['/inc'] }).slice(1);
+    assert.deepStrictEqual(seen('xtensa-esp-elf', '-mlongcalls', '-fno-tree-switch-conversion', '-fno-rtti', '-DM=-mlongcalls', '-c', 'm.c'),
+        ['--target=xtensa-esp-elf', '-fno-rtti', '-DM=-mlongcalls', '-c', 'm.c', ...end]);
+    assert.deepStrictEqual(seen('arm-none-eabi', '-mcpu=cortex-m4', '-mthumb', '-mslow-flash-data', '--specs=nano.specs', '-fshort-enums', '-ffunction-sections'),
+        ['--target=arm-none-eabi', '-mcpu=cortex-m4', '-mthumb', '-fshort-enums', ...end]);
+    assert.deepStrictEqual(seen('riscv32-esp-elf', '-march=rv32imafc_zicsr_xespv2p1', '-mabi=ilp32f'),
+        ['--target=riscv32-esp-elf', '-march=rv32imafc_zicsr', '-mabi=ilp32f', ...end]);
+});
+
+test('a build inside Debian leaves commands that clangd can follow outside', async () => {
+    const at = (...p) => path.join(TMP, 'clangd', ...p);
+    const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode }); };
+    write(at('linux/debian/usr/bin/env'), '');
+    write(at('linux/debian/usr/include/newlib/string.h'), '');
+    fs.mkdirSync(at('linux/debian/etc'));
+    fs.mkdirSync(at('linux/debian/usr/lib/arm-none-eabi'), { recursive: true });
+    // Two links, one from Debian's root, as its packages leave them.
+    fs.symlinkSync('/etc/headers', at('linux/debian/usr/lib/arm-none-eabi/include'));
+    fs.symlinkSync('../usr/include/newlib', at('linux/debian/etc/headers'));
+    const command = (compiler, file) => ({ directory: '/p', file, command: `${compiler} -mthumb -c ${file}` });
+    const written = [command('/usr/bin/arm-none-eabi-gcc', 'a.c'), command('/usr/bin/arm-none-eabi-g++', 'b.cpp'), command('/usr/bin/gcc', 'c.c')];
+    write(at('says'), GCC_SAYS('arm-none-eabi', '/usr/lib/gcc/arm-none-eabi/14.2.1/../../../arm-none-eabi/include'));
+    write(at('commands'), JSON.stringify(written));
+    // Stands in for the build at the first call, and for the compilers, asked together, at the second.
+    write(at('bin/proot'), `#!/bin/sh
+case "$*" in
+    *--help*) ;;
+    *@@ask*) echo x >> '${at('asked')}'; for i in 1 2; do echo @@ask; cat '${at('says')}'; done ;;
+    *) mkdir -p build/Debug; cp '${at('commands')}' build/Debug/compile_commands.json; exit 3 ;;
+esac
+`, 0o755);
+    fs.mkdirSync(at('project'));
+    const env = { ...process.env, HOME: at('home'), PREFIX: at('usr'), VSCODROID_LINUX_DIR: at('linux'), VSCODROID_PROOT: at('bin/proot') };
+    const result = await run(process.execPath, [CLI, 'linux', 'run', '--', 'make'], env, at('project'));
+    assert.strictEqual(result.code, 3, 'the exit code is the one of the build');
+    const wanted = (compiler, file) => ({ directory: '/p', file, arguments: [compiler, '--target=arm-none-eabi', '-mthumb', '-c', file,
+        '-Wno-unknown-warning-option', '-isystem', at('linux/debian/usr/include/newlib')] });
+    // Where the preset put it, and where clangd looks.
+    for (const place of ['build/Debug', 'build']) {
+        assert.deepStrictEqual(JSON.parse(fs.readFileSync(at('project', place, 'compile_commands.json'), 'utf8')),
+            [wanted('/usr/bin/arm-none-eabi-gcc', 'a.c'), wanted('/usr/bin/arm-none-eabi-g++', 'b.cpp'), written[2]]);
+    }
+    assert.strictEqual(fs.readFileSync(at('asked'), 'utf8'), 'x\n');
 });
 
 test('the PlatformIO extension finds the installed Core through the Python on PATH', async () => {

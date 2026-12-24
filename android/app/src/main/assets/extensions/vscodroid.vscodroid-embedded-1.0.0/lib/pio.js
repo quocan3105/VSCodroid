@@ -187,8 +187,10 @@ async function pio(args, tools) {
     const build = [...head, 'run', ...kept.flat(), ...words];
 
     if (!targets.includes('nobuild') && (!board.length || others.length || targets.includes('upload'))) {
+        const since = Date.now();
         const code = await linux.run(['pio', ...build]);
         if (code !== 0) return code;
+        if (others.includes('compiledb')) await require('./clangd').refresh(dir, since);
     }
     if (targets.includes('upload')) {
         const project = await projectConfig(dir);

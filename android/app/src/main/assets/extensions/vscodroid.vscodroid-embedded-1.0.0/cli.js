@@ -250,8 +250,12 @@ async function linuxCommand(args) {
         await linux.install(rest, { progress: progress('Download') });
         return 0;
     }
-    if (what === 'run') return linux.run(rest[0] === '--' ? rest.slice(1) : rest);
-    if (what === 'shell' || !what) return linux.run(['/bin/bash', '-l']);
+    if (what === 'run' || what === 'shell' || !what) {
+        const since = Date.now();
+        const code = await linux.run(what !== 'run' ? ['/bin/bash', '-l'] : rest[0] === '--' ? rest.slice(1) : rest);
+        await require('./lib/clangd').refresh(process.cwd(), since);
+        return code;
+    }
     if (what === 'remove') { linux.remove(); console.log('The Linux tools are removed.'); return 0; }
     if (what === 'status') {
         const { sets, image } = linux.readState();
