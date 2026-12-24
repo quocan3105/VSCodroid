@@ -1470,6 +1470,8 @@ run here: they come for PCs only and are not on Open VSX.
 - **Completion** comes from `clangd` (see [C and C++](#c-and-c)). A build tells it the flags and where
   the compiler keeps its headers, in a file named `compile_commands.json`: every build with CMake, and
   with PlatformIO the first one and the next after a change of `platformio.ini`.
+- **Library files are read-only**, so that a stray tap on a header you went to does not change the
+  library. The message that appears when you type in one offers to change that.
 - **Debugging** with breakpoints is not available, only building, flashing and the serial monitor.
 - **Two boards at once.** The buttons ask which port to monitor. Commands take `--device` with a part
   of the name that `droidflash list` shows.

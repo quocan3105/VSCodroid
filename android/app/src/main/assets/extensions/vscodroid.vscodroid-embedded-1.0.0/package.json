@@ -56,6 +56,10 @@
       }
     ],
     "configurationDefaults": {
+      "files.readonlyInclude": {
+        "**/.platformio/packages/**": true,
+        "**/linux/debian/usr/**": true
+      },
       "platformio-ide.useBuiltinPIOCore": false,
       "platformio-ide.useBuiltinPython": false,
       "platformio-ide.disablePIOHomeStartup": true,
