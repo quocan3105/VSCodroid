@@ -1469,7 +1469,8 @@ above. ST's own STM32Cube extensions cannot run here: they come for PCs only and
 
 - **Completion** comes from `clangd` (see [C and C++](#c-and-c)). A build tells it the flags and where
   the compiler keeps its headers, in a file named `compile_commands.json`: every build with CMake, and
-  with PlatformIO the first one and the next after a change of `platformio.ini`.
+  with PlatformIO or `make` the first one and the next after a change of `platformio.ini` or the
+  Makefile. Until the first build is done a file that includes a library is full of errors.
 - **Library files are read-only**, so that a stray tap on a header you went to does not change the
   library. The message that appears when you type in one offers to change that.
 - **Debugging** with breakpoints is not available, only building, flashing and the serial monitor.

@@ -142,6 +142,35 @@ async function complete(file) {
     return true;
 }
 
+/** Whether there is a clangd, and what it reads in `dir` is missing or older than `source`, which says how to build. */
+function stale(dir, source) {
+    const age = (file) => { try { return fs.statSync(file).mtimeMs; } catch { return 0; } };
+    return Boolean(age(path.join(process.env.PREFIX || '/usr', 'bin/clangd')) && age(path.join(dir, source)) >= age(path.join(dir, NAME)));
+}
+
+/** The compiler's commands out of what `make -nw` prints, each with the folder that make was in. */
+function printed(text, dir) {
+    const entries = [], folders = [dir];
+    for (const line of text.replace(/\\\r?\n/g, ' ').split(/\r?\n/)) {
+        const move = /^make(?:\[\d+\])?: (Entering|Leaving) directory '(.*)'$/.exec(line);
+        if (move) { if (move[1] === 'Entering') folders.push(move[2]); else folders.pop(); continue; }
+        const words = split(line), directory = folders[folders.length - 1];
+        const file = words.find((w, i) => i && /\.(?:c|cc|cpp|cxx|c\+\+|C)$/.test(w) && !w.startsWith('-') && !/^-(?:o|M[FTQ]|include|I|isystem)$/.test(words[i - 1]));
+        if (file && CROSS.test(words[0]) && words.includes('-c')) entries.push({ directory, file: path.posix.resolve(directory, file), arguments: words });
+    }
+    return entries;
+}
+
+/** CubeMX's other kind of project: make writes no list of its commands, but prints them all when asked what it would do. */
+async function fromMake(dir) {
+    const makefile = ['GNUmakefile', 'makefile', 'Makefile'].find((name) => fs.existsSync(path.join(dir, name)));
+    if (!makefile || ['CMakeLists.txt', 'platformio.ini'].some((name) => fs.existsSync(path.join(dir, name))) || !stale(dir, makefile)) return;
+    let text = '';
+    await linux.run(['make', '-nBw'], { cwd: dir, onOutput: (d) => { text += d; } });
+    const entries = printed(text, dir);
+    if (entries.length) fs.writeFileSync(path.join(dir, NAME), JSON.stringify(entries, null, 2));
+}
+
 /**
  * After a command in `dir`: the files it wrote, there or in the build folder. CMake presets,
  * which is what CubeMX makes, build one level further down, where clangd does not look.
@@ -161,4 +190,4 @@ async function refresh(dir, since) {
     }
 }
 
-module.exports = { refresh, complete, split, question, parseAnswer, translate, NAME };
+module.exports = { refresh, fromMake, printed, stale, complete, split, question, parseAnswer, translate, NAME };

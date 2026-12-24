@@ -23,7 +23,7 @@ const { fromHex, fromElf, loadFirmware } = require(path.join(EXTENSION, 'lib/fir
 const { ftdiDivisor } = require(path.join(EXTENSION, 'lib/serial'));
 const { parseLayout } = require(path.join(EXTENSION, 'lib/dfu'));
 const { parse, leading, flashJob } = require(path.join(EXTENSION, 'lib/pio'));
-const { split, parseAnswer, translate } = require(path.join(EXTENSION, 'lib/clangd'));
+const { split, parseAnswer, translate, printed } = require(path.join(EXTENSION, 'lib/clangd'));
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'droidflash-'));
 process.on('exit', () => fs.rmSync(TMP, { recursive: true, force: true }));
@@ -510,6 +510,46 @@ esac
     const later = new Date(Date.now() + 60000);
     fs.utimesSync(at('project/platformio.ini'), later, later);
     assert.strictEqual(await build(), 'built,described');
+});
+
+test('what make would do is read as a list of commands', () => {
+    const gcc = 'arm-none-eabi-gcc -c -mthumb -DUSE_HAL_DRIVER -ICore/Inc -MMD -MP -MF"build/main.d" -Wa,-a,-alms=build/main.lst';
+    const text = ["make: Entering directory '/p'", 'mkdir build', `${gcc} Core/Src/main.c -o build/main.o`, 'arm-none-eabi-gcc -x assembler-with-cpp -c startup.s -o build/startup.o',
+        "make[1]: Entering directory '/p/lib'", 'arm-none-eabi-g++ -c \\', '  -include all.c ../b.cpp -o b.o', 'gcc -c host.c', "make[1]: Leaving directory '/p/lib'",
+        'arm-none-eabi-gcc -c c.c', 'arm-none-eabi-gcc build/main.o -o build/p.elf', 'arm-none-eabi-size build/p.elf', "make: Leaving directory '/p'"].join('\n');
+    assert.deepStrictEqual(printed(text, '/p').map((e) => [e.directory, e.file, e.arguments.length]), [['/p', '/p/Core/Src/main.c', 12], ['/p/lib', '/p/b.cpp', 7], ['/p', '/p/c.c', 3]]);
+    assert.strictEqual(printed(text, '/p')[0].arguments[7], '-MFbuild/main.d');
+});
+
+test('a build with make tells clangd once, and again after a change of the Makefile', async () => {
+    const at = (...p) => path.join(TMP, 'describe-make', ...p);
+    const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode }); };
+    write(at('linux/debian/usr/bin/env'), '');
+    write(at('project/Makefile'), '');
+    write(at('usr/bin/clangd'), '');
+    write(at('says'), GCC_SAYS('arm-none-eabi', '/usr/include/newlib'));
+    write(at('bin/proot'), `#!/bin/sh
+case "$*" in
+    *--help*) ;;
+    *@@ask*) echo @@ask; cat '${at('says')}' ;;
+    *-nBw*) echo asked >> '${at('log')}'; echo 'arm-none-eabi-gcc -c main.c -o main.o' ;;
+esac
+`, 0o755);
+    const env = { ...process.env, HOME: at('home'), PREFIX: at('usr'), VSCODROID_LINUX_DIR: at('linux'), VSCODROID_PROOT: at('bin/proot') };
+    delete env.TERMUX_APP__DATA_DIR;
+    const asked = async (...command) => {
+        fs.writeFileSync(at('log'), '');
+        good(await run(process.execPath, [CLI, 'linux', 'run', '--', ...command], env, at('project')));
+        return fs.readFileSync(at('log'), 'utf8').split('asked').length - 1;
+    };
+    assert.strictEqual(await asked('cmake', '--version'), 0, 'another command');
+    assert.strictEqual(await asked('/bin/sh', '-ec', 'make -j "$1"', 'build', '3'), 1, 'the Build button');
+    const [entry] = JSON.parse(fs.readFileSync(at('project/compile_commands.json'), 'utf8'));
+    assert.deepStrictEqual([entry.file, entry.arguments[1]], [path.join(fs.realpathSync(at('project')), 'main.c'), '--target=arm-none-eabi']);
+    assert.strictEqual(await asked('make'), 0, 'the same Makefile');
+    const later = new Date(Date.now() + 60000);
+    fs.utimesSync(at('project/Makefile'), later, later);
+    assert.strictEqual(await asked('make', '-j4'), 1, 'a changed one');
 });
 
 /** The extension in an editor of cardboard: what it shows and runs, and its events to call. */

@@ -161,15 +161,14 @@ function jobs() {
 
 /** Writes what clangd completes from, where there is a clangd: after the first build, and after one that followed a change of platformio.ini. */
 async function describe(dir, build) {
-    const age = (file) => { try { return fs.statSync(path.join(dir, file)).mtimeMs; } catch { return 0; } };
-    const { NAME, refresh } = require('./clangd');
-    if (!fs.existsSync(path.join(process.env.PREFIX || '/usr', 'bin/clangd')) || age(NAME) > age('platformio.ini')) return;
+    const { NAME, refresh, stale } = require('./clangd');
+    if (!stale(dir, 'platformio.ini')) return;
     console.log(`\nWriting ${NAME}, for clangd`);
-    const since = Date.now();
-    if (await linux.run(['pio', ...build, '-t', 'compiledb']) !== 0 || !age(NAME)) return;
+    const since = Date.now(), file = path.join(dir, NAME);
+    if (await linux.run(['pio', ...build, '-t', 'compiledb']) !== 0 || !fs.existsSync(file)) return;
     await refresh(dir, since);
     // PlatformIO may have found nothing to change in it.
-    fs.utimesSync(path.join(dir, NAME), new Date(), new Date());
+    fs.utimesSync(file, new Date(), new Date());
 }
 
 /** Runs `pio` with `args`. `tools` is what touches the board: `{flash(job, port), monitor(o), devices(json)}`. */

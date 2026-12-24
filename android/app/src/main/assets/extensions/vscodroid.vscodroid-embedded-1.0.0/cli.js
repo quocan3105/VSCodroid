@@ -252,8 +252,11 @@ async function linuxCommand(args) {
     }
     if (what === 'run' || what === 'shell' || !what) {
         const since = Date.now();
-        const code = await linux.run(what !== 'run' ? ['/bin/bash', '-l'] : rest[0] === '--' ? rest.slice(1) : rest);
-        await require('./lib/clangd').refresh(process.cwd(), since);
+        const command = what !== 'run' ? ['/bin/bash', '-l'] : rest[0] === '--' ? rest.slice(1) : rest;
+        const code = await linux.run(command);
+        const clangd = require('./lib/clangd');
+        if (code === 0 && command.some((word) => /(?:^|[\s/;&])make(?:\s|$)/.test(word))) await clangd.fromMake(process.cwd());
+        await clangd.refresh(process.cwd(), since);
         return code;
     }
     if (what === 'remove') { linux.remove(); console.log('The Linux tools are removed.'); return 0; }
