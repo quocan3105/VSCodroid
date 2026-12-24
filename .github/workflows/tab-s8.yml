@@ -133,6 +133,44 @@ jobs:
           path: android/app/build/reports/tests/testDebugUnitTest/
           retention-days: 14
 
+  scripts:
+    name: Check the scripts and documents
+    # lint.yml runs for main alone, so nothing here was held to these before.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The dates of the documents are compared with the history.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      # Read out of lint.yml, so the two cannot differ. Left out: the simulated boards, which
+      # the job below flashes, and what compares with the tags of a release, which a fork has not.
+      - name: Run the checks of lint.yml
+        run: |
+          grep -oE '^ +(- run: |run: )?(node|python3|bash) scripts/[^|&;]*$' .github/workflows/lint.yml \
+            | sed -E 's/^ +(- )?(run: )?//' \
+            | grep -vE 'test-embedded|extension-updates' | sort -u > "$RUNNER_TEMP/checks"
+          test "$(wc -l < "$RUNNER_TEMP/checks")" -gt 50
+          failed=0
+          while read -r -a check; do
+            if "${check[@]}" > "$RUNNER_TEMP/out" 2>&1 < /dev/null; then
+              echo "ok    ${check[*]}"
+            else
+              failed=1
+              echo "FAIL  ${check[*]}"
+              tail -n 40 "$RUNNER_TEMP/out"
+            fi
+          done < "$RUNNER_TEMP/checks"
+          exit "$failed"
+
   boards:
     name: Build and upload the templates
     # The tablet's own architecture, so the Debian and the compilers here are the ones it gets.
