@@ -367,6 +367,10 @@ print(json.dumps(base.packages))
     assert.strictEqual(await gcc('~1.120301.0'), '~1.120301.0');
 });
 
+// As in PlatformIO IDE 3.3.4.
+const PIO_BUTTONS = 'class j{async onButtonClick(e){for(const t of e.commands){let e=t.args||[];Array.isArray(e)||(e=[e]);for(let t=0;t<e.length;t++)'
+    + 'e[t]=await this._expandArgVariables(e[t]);await r().commands.executeCommand(t.id,...e)}}async _expandArgVariables(e){return e}}';
+
 test('the PlatformIO extension is installed without the one that cannot run here', async () => {
     const at = (name) => path.join(TMP, name);
     const python = (script, ...args) => run('python3', ['-c', script, ...args], process.env);
@@ -375,13 +379,27 @@ import json, sys, zipfile
 with zipfile.ZipFile(sys.argv[1], "w") as z:
     z.writestr("extension/package.json", json.dumps({"name": "ide", "extensionDependencies": ["ms-vscode.cpptools"]}))
     z.writestr("extension/main.js", "code")
-    z.writestr("extension/dist/extension.js", 'i=["llvm-vs-code-extensions.vscode-clangd","vscode-openapi"],n=1')
+    z.writestr("extension/dist/extension.js", 'i=["llvm-vs-code-extensions.vscode-clangd","vscode-openapi"],n=1;' + sys.argv[2])
     z.writestr("extension/node_modules/global-agent/dist/index.js", "exports.bootstrap = () => { throw new Error() }")
-`, at('old.vsix')));
+`, at('old.vsix'), PIO_BUTTONS));
     good(await run('python3', [path.join(EXTENSION, 'lib/vsix.py'), at('old.vsix'), at('new.vsix')], process.env));
     const read = 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); print(z.read("extension/main.js").decode(), z.read("extension/package.json").decode())';
     const list = good(await python('import sys, zipfile; print(zipfile.ZipFile(sys.argv[1]).read("extension/dist/extension.js").decode())', at('new.vsix')));
-    assert.strictEqual(list.trim(), 'i=["vscode-openapi"],n=1');
+    assert.ok(list.startsWith('i=["vscode-openapi"],n=1;'), list);
+
+    // A press of a button before its command is there, two more meanwhile, and one afterwards.
+    const [known, ran] = [[], []];
+    const vscode = { commands: { getCommands: async () => known, executeCommand: async (...a) => { assert.ok(known.includes(a[0])); ran.push(a.join(' ')); } } };
+    const buttons = new Function('r', `${list.slice(list.indexOf(';') + 1)}\nreturn new j();`)(() => vscode);
+    const press = () => buttons.onButtonClick({ commands: [{ id: 'pio.build', args: 'now' }] });
+    const first = press();
+    await Promise.all([press(), press()]);
+    assert.deepStrictEqual(ran, []);
+    known.push('pio.build');
+    await first;
+    assert.deepStrictEqual(ran, ['pio.build now']);
+    await press();
+    assert.strictEqual(ran.length, 2);
     const agent = await python('import sys, zipfile; print(zipfile.ZipFile(sys.argv[1]).read("extension/node_modules/global-agent/dist/index.js").decode())', at('new.vsix'));
     new Function('exports', `${good(agent)}\nexports.bootstrap();`)({});
     const text = good(await python(read, at('new.vsix')));
