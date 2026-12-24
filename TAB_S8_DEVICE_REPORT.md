@@ -162,8 +162,9 @@ Khi cài APK khác, đừng chọn bản cũ hơn `88cf989b`: nó sẽ ghi đè 
 | `f0518bc3` | APK, phép thử Kotlin và ba mẫu đạt; một phép kiểm tra hỏng do lỗi trong chính phép thử, đã sửa ở `86fec4ad` |
 | `86fec4ad` | đạt toàn bộ |
 | `8558f995` | phép kiểm tra đạt; job mẫu dừng vì máy chủ tải Debian báo 503, từ đó có bản sửa `88cf989b` |
-| `b1b7408c` | ba mẫu và mọi phép kiểm tra đạt, lần này các mẫu được build cùng thư viện tăng tốc; phép thử Kotlin còn chạy lúc viết |
-| `2a7dcc68` (`tab-s8`) | mọi phép kiểm tra đạt, APK đã build; ba mẫu và phép thử Kotlin còn chạy lúc viết |
+| `88cf989b` | đạt toàn bộ |
+| `b1b7408c` | đạt toàn bộ, lần này các mẫu được build cùng thư viện tăng tốc |
+| `2a7dcc68` (`tab-s8`, bản trên máy) | ba mẫu và mọi phép kiểm tra đạt, APK đã build; phép thử Kotlin còn chạy lúc 5h34. Mã nguồn giống `b1b7408c`, chỉ khác báo cáo và ảnh |
 
 ## Những việc tôi đã làm trên máy bạn
 
