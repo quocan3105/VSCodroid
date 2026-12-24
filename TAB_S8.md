@@ -1,6 +1,6 @@
 # VSCodroid cho Galaxy Tab S8
 
-Nhánh `tab-s8`, dựa trên VSCodroid 1.14.2 (commit `102db0ad`, giấy phép MIT). Cập nhật: 24/12/2026.
+Nhánh `tab-s8`, dựa trên VSCodroid 1.14.2 (commit `102db0ad`, giấy phép MIT). Cập nhật: 25/12/2026. Kết quả trên máy thật: `TAB_S8_DEVICE_REPORT.md`.
 
 ## Cài lên máy
 
@@ -21,8 +21,10 @@ Các lần build sau của cùng một nhánh ký cùng một khóa nên cài đ
 Cắm mạch vào cổng USB-C (cáp có truyền dữ liệu hoặc đầu OTG), đồng ý khi Android hỏi quyền USB.
 
 1. Mở bảng lệnh (Ctrl+Shift+P), chạy **Embedded: New Project**, chọn mẫu: STM32F407 với PlatformIO và HAL, ESP32 với PlatformIO, hoặc STM32F407 với CMake.
-2. Bấm **Build** ở thanh trạng thái. Lần đầu nó hỏi cài trình biên dịch: PlatformIO khoảng 250 MB (cộng khoảng 1 GB cho mỗi nền tảng), Arm GCC và CMake khoảng 1,4 GB.
+2. Bấm **Build** ở thanh trạng thái. Lần đầu nó hỏi cài trình biên dịch: PlatformIO khoảng 250 MB (cộng khoảng 1 GB cho mỗi nền tảng, ESP32 khoảng 2,2 GB), Arm GCC và CMake khoảng 1,4 GB.
 3. Bấm **Upload** để build, nạp, đọc lại kiểm tra và chạy. **Serial monitor** xem dữ liệu in ra.
+
+Để ứng dụng hiện trên màn hình (toàn màn hình hoặc chia đôi) khi build: bị che thì cùng một bản build lâu gấp gần bốn lần. Gợi ý code mở bằng Ctrl+I, vì Android giữ Ctrl+Space.
 
 | Mạch | Cách nạp |
 |------|----------|
@@ -52,7 +54,16 @@ Trong terminal: `droidflash` liệt kê mọi lệnh, `pio` là PlatformIO.
 - Vùng nhớ trẻ của V8 giới hạn 8 MB (trước là 64 MB trở lên) cho máy chủ trình soạn thảo và các luồng của nó.
 - Phần nạp chip không tải gì khi dự án mở không phải dự án cho chip.
 
-Con số trên Tab S8 sẽ khác, và chưa tính WebView.
+Trên Tab S8 thật (SM-X700, 8 GB RAM), cộng PSS mọi tiến trình của ứng dụng kể cả WebView, bản `3eace5f5`:
+
+| Lúc đo | MB |
+|--------|----|
+| Vừa mở, có dự án STM32 | 877 |
+| Đang build STM32 | 942 |
+| Đang build ESP32, khung Claude Code mở cạnh bên | 1.160 |
+| Để yên 10 phút | 825 |
+
+Lúc build máy còn trống ít nhất 1.543 MB. Tắt hai extension Claude Code và PlatformIO IDE khi không dùng thì bớt khoảng 150 đến 170 MB. Chưa đo bản gốc trên máy này, nên không biết trên Tab S8 đã giảm được bao nhiêu so với trước khi tối ưu.
 
 ## Đã kiểm tra và chưa kiểm tra
 
@@ -60,21 +71,22 @@ Con số trên Tab S8 sẽ khác, và chưa tính WebView.
 
 - Build APK với Android SDK thật, và toàn bộ phép thử Kotlin của dự án.
 - Trên máy arm64: cài Debian, PlatformIO và Arm GCC như trên máy tính bảng (40 đến 68 giây), rồi biên dịch cả ba mẫu với gói từ kho PlatformIO, nạp vào mạch giả lập, đọc lại khớp từng byte (`node scripts/embedded/build-templates.js`).
-- 44 phép thử nạp và monitor trên mạch giả lập (`node scripts/test-embedded.js`). Lõi STM32 được giả lập nên đoạn nạp trong RAM chạy thật. Mạch giả lập được đối chiếu với pyOCD, esptool và stm32loader.
+- 56 phép thử nạp và monitor trên mạch giả lập (`node scripts/test-embedded.js`). Lõi STM32 được giả lập nên đoạn nạp trong RAM chạy thật. Mạch giả lập được đối chiếu với pyOCD, esptool và stm32loader.
 
 Đã chạy trong VS Code 1.150 trên máy x86-64: tạo dự án, Build, Upload, Monitor bằng nút; và Build, Upload bằng nút của extension PlatformIO 3.3.4 (tự build từ mã nguồn, bỏ phụ thuộc cpptools).
 
-Trên Tab S8 thật: xem `TAB_S8_DEVICE_REPORT.md` khi có.
+Trên Tab S8 thật (đêm 25/12): cài và mở ứng dụng, cài trình biên dịch, build cả ba mẫu, mở Claude Code và PlatformIO IDE. Build lại từ đầu mất 14 giây với STM32F407 và 31 giây với ESP32. Chi tiết và 21 chỗ đã sửa: `TAB_S8_DEVICE_REPORT.md`.
 
-Chưa thử: nạp vào mạch thật qua cổng USB của máy tính bảng, và Claude Code sau khi đăng nhập.
+Chưa thử: nạp vào mạch thật qua cổng USB của máy tính bảng, Claude Code sau khi đăng nhập, bàn phím ảo, và bản tối ưu **VSCodroid-Tab-S8-optimised** (`com.vscodroid.tabs8`).
 
-Lần build PlatformIO đầu tiên của mỗi nền tảng tải khoảng 1 GB và có thể mất 15 phút trở lên vì kho của họ chậm; các lần sau chỉ vài giây.
+Lần build PlatformIO đầu tiên của mỗi nền tảng tải từ 1 đến 2 GB. Trên Tab S8 lần đầu mất hơn 2 phút với STM32 và gần 7 phút với ESP32; kho của họ có lúc chậm hơn nhiều. Các lần sau chỉ vài giây.
 
 ## Cho phiên làm việc sau
 
 - Cầu nối USB: `android/app/src/main/kotlin/com/vscodroid/usb/`. Kotlin chỉ chuyển byte; mọi hiểu biết về chip nằm ở extension.
 - Extension: `android/app/src/main/assets/extensions/vscodroid.vscodroid-embedded-1.0.0/` (`cli.js` là `droidflash` và `pio`, `lib/linux.js` là Debian qua proot).
+- Tăng tốc biên dịch: `scripts/include-cache.c`, thư viện nạp trước vào `cc1` trong Debian để không hỏi `proot` từng header.
 - Mạch giả lập: `scripts/embedded/simulator.py`. Thử cả đường đi với trình biên dịch thật: `node scripts/embedded/build-templates.js`.
 - Bộ nhớ: `server.js` và `platform-fix.js` (vùng nhớ trẻ), `package.json` của extension welcome (TypeScript), `tsServerMemoryCeilingMb` trong `ProcessManager.kt`.
 - Quy tắc của dự án gốc: không dùng dấu gạch dài, chuỗi giao diện cần đủ 13 ngôn ngữ, chạy các `scripts/check-*.py` trước khi đẩy.
-- Việc nên làm trước: cài APK, cắm một ST-LINK và một ESP32, chạy `droidflash list`.
+- Việc nên làm trước: cắm một ST-LINK và một ESP32 vào máy tính bảng, chạy `droidflash list`, rồi bấm Upload.
