@@ -336,6 +336,34 @@ with tarfile.open(sys.argv[1], "w:gz") as tar:
     assert.ok(!fs.existsSync(at('escaped')));
 });
 
+test('a download goes on after a busy server and a cut line, and stops at once for a missing file', async () => {
+    const [https, http] = [require('https'), require('http')];
+    const linux = require(path.join(EXTENSION, 'lib/linux'));
+    const whole = firmware(300000);
+    const asked = [];
+    const server = http.createServer((request, response) => {
+        const from = Number((/bytes=(\d+)-/.exec(request.headers.range || '') || [0, 0])[1]);
+        asked.push(from);
+        if (request.url === '/missing') { response.writeHead(404).end(); return; }
+        if (asked.length === 1) { response.writeHead(503).end(); return; }
+        response.writeHead(from ? 206 : 200, { 'Content-Length': whole.length - from });
+        if (asked.length === 2) response.write(whole.subarray(0, 100000), () => setTimeout(() => response.destroy(), 100));
+        else response.end(whole.subarray(from));
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const at = (name) => `http://127.0.0.1:${server.address().port}/${name}`;
+    const { get } = https;
+    https.get = http.get;
+    try {
+        const file = path.join(TMP, 'download');
+        await linux.fetchTo(at('there'), file, whole.length, () => {}, [50, 300]);
+        assert.ok(fs.readFileSync(file).equals(whole));
+        assert.deepStrictEqual(asked, [0, 0, 100000]);
+        await assert.rejects(linux.fetchTo(at('missing'), `${file}-2`, 10, () => {}, [50, 50]), /answered 404/);
+        assert.strictEqual(asked.length, 4);
+    } finally { https.get = get; server.close(); }
+});
+
 test('PlatformIO installs only the compilers that the chip and this system can use', async () => {
     const asked = async (platform, board, packages) => JSON.parse(good(await run('python3', ['-c', `
 import json, sys

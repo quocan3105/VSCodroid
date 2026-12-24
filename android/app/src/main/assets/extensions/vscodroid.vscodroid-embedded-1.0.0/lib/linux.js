@@ -259,7 +259,18 @@ function digest(file) {
     });
 }
 
-function fetchTo(url, file, size, progress, hops = 5) {
+/** Downloads the rest of a file. A server that is busy and a line that was cut are asked again. */
+async function fetchTo(url, file, size, progress, waits = [2000, 5000, 15000]) {
+    for (const wait of [...waits, null]) {
+        try { return await fetchRest(url, file, size, progress); } catch (e) {
+            if (e.final || wait === null) throw e;
+        }
+        await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+}
+
+function fetchRest(url, file, size, progress, hops = 5) {
+    const final = (e) => Object.assign(e, { final: true });
     const have = fs.existsSync(file) ? fs.statSync(file).size : 0;
     if (have >= size) return Promise.resolve();
     return new Promise((resolve, reject) => {
@@ -267,20 +278,25 @@ function fetchTo(url, file, size, progress, hops = 5) {
             const { statusCode: code, headers } = response;
             if (code >= 300 && code < 400 && headers.location && hops > 0) {
                 response.resume();
-                fetchTo(new URL(headers.location, url).href, file, size, progress, hops - 1).then(resolve, reject);
+                fetchRest(new URL(headers.location, url).href, file, size, progress, hops - 1).then(resolve, reject);
                 return;
             }
-            if (code !== 200 && code !== 206) { response.resume(); reject(new Error(`The download answered ${code}.`)); return; }
+            if (code !== 200 && code !== 206) {
+                response.resume();
+                const e = new Error(`The download answered ${code}.`);
+                reject(code === 429 || code >= 500 ? e : final(e));
+                return;
+            }
             let done = code === 206 ? have : 0;
             const out = fs.createWriteStream(file, { flags: code === 206 ? 'a' : 'w' });
             response.on('data', (d) => { done += d.length; progress(done, size); });
             response.on('aborted', () => reject(new Error('The download was cut off. Run the same command again to go on from there.')));
             response.pipe(out);
             out.on('finish', resolve);
-            out.on('error', reject);
+            out.on('error', (e) => reject(final(e)));
         });
         request.on('timeout', () => request.destroy(new Error('The download stalled. Run the same command again to go on from there.')));
-        request.on('error', reject);
+        request.on('error', (e) => reject(e.code === 'ENOTFOUND' ? final(e) : e));
     });
 }
 
