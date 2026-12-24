@@ -74,7 +74,8 @@ function buildArguments(project) {
         case 'platformio': return ['pio', 'run'];
         // The build goes where the preset says, which its cache then tells.
         case 'presets': return inLinux('cmake --preset "$1" && cmake --build --preset "$1" -j "$2"', firstPreset(project.dir), jobs);
-        case 'cmake': return inLinux('cmake -S . -B build -G Ninja && cmake --build build -j "$1"', jobs);
+        // Not -G: that fails in a folder that was configured by hand with another generator.
+        case 'cmake': return inLinux('CMAKE_GENERATOR=Ninja cmake -S . -B build && cmake --build build -j "$1"', jobs);
         default: return inLinux('make -j "$1"', jobs);
     }
 }
