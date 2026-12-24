@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Shortcuts such as Ctrl+P and Ctrl+A, and F1, work from keys that come without a scan code, as those of an on-screen keyboard with a Ctrl key or of a remote control do.
+- Shortcuts such as Ctrl+P and Ctrl+A, and F1, Esc and Tab, work from keys that come without a scan code, as those of an on-screen keyboard with a Ctrl key or of a remote control do.
 - `git submodule`, `git mergetool` and `git filter-branch` no longer print `'sh-i18n--envsubst' is not a git command`, and their messages are no longer empty.
 
 ## [1.14.2] - 2026-12-20

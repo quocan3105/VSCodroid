@@ -2293,14 +2293,15 @@ internal fun MainActivity.injectComposingEnter() {
  *
  * The workbench looks a binding up by `KeyboardEvent.code`, which Chromium derives from a
  * hardware keyboard's scan code. A key an input method sends has none, and neither has one
- * from a remote control, so its `code` is "" and the workbench takes a letter, a digit or a
- * sign for no key at all: measured on a Galaxy Tab S8 with keys sent through Android's own
- * input, Ctrl+P, Ctrl+A, Ctrl+/ and F1 did nothing, while Ctrl+C and Ctrl+V, which Chromium
- * answers itself, worked. The key code it does carry says which key was meant.
+ * from a remote control, so its `code` is "" and the workbench takes all but the arrows and
+ * their neighbours for no key at all: measured on a Galaxy Tab S8 with keys sent through
+ * Android's own input, Ctrl+P, Ctrl+A, Ctrl+/ and F1 did nothing and Escape left the Command
+ * Palette open, while Ctrl+C and Ctrl+V, which Chromium answers itself, worked. The key code
+ * it does carry says which key was meant.
  *
- * Only a chord and the function keys are named. A plain character is typed whatever its
- * `code`, and an Enter without one is how [injectComposingEnter] tells the soft keyboard's.
- * `scripts/test-key-codes.js` runs it.
+ * Only chords, the function keys, Escape and Tab are named. A plain character is typed
+ * whatever its `code`, and an Enter is named by [injectComposingEnter], which tells the soft
+ * keyboard's by the lack of one. `scripts/test-key-codes.js` runs it.
  */
 internal fun MainActivity.injectKeyCodes() {
     webView?.evaluateJavascript(
@@ -2308,10 +2309,12 @@ internal fun MainActivity.injectKeyCodes() {
         (function() {
             if (window.__vscodroidKeyCodes) return;
             window.__vscodroidKeyCodes = true;
-            var SIGN_KEYS = { 186: 'Semicolon', 187: 'Equal', 188: 'Comma', 189: 'Minus', 190: 'Period', 191: 'Slash',
+            var SIGN_KEYS = { 32: 'Space', 186: 'Semicolon', 187: 'Equal', 188: 'Comma', 189: 'Minus', 190: 'Period', 191: 'Slash',
                 192: 'Backquote', 219: 'BracketLeft', 220: 'Backslash', 221: 'BracketRight', 222: 'Quote' };
             function placeOf(e) {
                 if (e.keyCode >= 112 && e.keyCode <= 123) return 'F' + (e.keyCode - 111);
+                if (e.keyCode === 27) return 'Escape';
+                if (e.keyCode === 9) return 'Tab';
                 if (!e.ctrlKey && !e.altKey && !e.metaKey) return '';
                 if (e.keyCode >= 65 && e.keyCode <= 90) return 'Key' + String.fromCharCode(e.keyCode);
                 if (e.keyCode >= 48 && e.keyCode <= 57) return 'Digit' + (e.keyCode - 48);

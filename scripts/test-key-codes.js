@@ -54,17 +54,18 @@ function codeOf(init, type = 'keydown') {
 const cases = [];
 const check = (name, fn) => cases.push({ name, fn });
 
-check('a letter, a digit, a sign and a function key get their place', () => {
+check('a chord, a function key, Escape and Tab get their place', () => {
     assert.deepStrictEqual([
         codeOf({ keyCode: 80, ctrl: true }), codeOf({ keyCode: 90, alt: true }), codeOf({ keyCode: 49, meta: true }),
         codeOf({ keyCode: 191, ctrl: true }), codeOf({ keyCode: 192, ctrl: true }), codeOf({ keyCode: 112 }), codeOf({ keyCode: 123 }),
-    ], ['KeyP', 'KeyZ', 'Digit1', 'Slash', 'Backquote', 'F1', 'F12']);
+        codeOf({ keyCode: 32, ctrl: true }), codeOf({ keyCode: 27 }), codeOf({ keyCode: 9 }),
+    ], ['KeyP', 'KeyZ', 'Digit1', 'Slash', 'Backquote', 'F1', 'F12', 'Space', 'Escape', 'Tab']);
     assert.strictEqual(codeOf({ keyCode: 80, ctrl: true }, 'keyup'), 'KeyP');
 });
 
 check('a key that types, and one that has no such name, stay as they are', () => {
     // Enter without a code is how the soft keyboard's Enter is told from a hardware one.
-    for (const init of [{ keyCode: 65 }, { keyCode: 13 }, { keyCode: 13, ctrl: true }, { keyCode: 229, ctrl: true }, { keyCode: 17, ctrl: true }]) {
+    for (const init of [{ keyCode: 65 }, { keyCode: 32 }, { keyCode: 13 }, { keyCode: 13, ctrl: true }, { keyCode: 229, ctrl: true }, { keyCode: 17, ctrl: true }]) {
         assert.strictEqual(codeOf(init), '', JSON.stringify(init));
     }
 });
