@@ -143,18 +143,27 @@ Về bản tăng tốc ESP32: 556 tệp đối tượng của năm dự án đư
 
 ## Phiên bản trên máy và kết quả GitHub
 
-Trên máy đang là APK của nhánh `tab-s8`, commit `3eace5f5`, cài đè lúc 4h16. Tôi chép thêm ba bản sửa sau đó vào phần extension đã cài: `f0518bc3`, `8558f995` và `88cf989b`. PlatformIO IDE trên máy cũng được vá tay giống như khi cài mới. Vì vậy máy đang có đủ mọi bản sửa trong bảng trên.
+Trên máy đang là APK của nhánh `tab-s8`, commit `2a7dcc68`, cài đè lúc 5h09, có đủ mọi bản sửa trong bảng trên. PlatformIO IDE đã cài từ trước nên tôi vá tay cho giống bản cài mới.
 
-**Lúc viết, nhánh `tab-s8` chưa gộp các commit từ `f0518bc3` tới `b1b7408c`.** Khi cài APK mới, hãy chọn bản của `tab-s8` có `88cf989b`. Bản cũ hơn sẽ ghi đè phần extension và mất ba bản sửa này.
+Thử lại với đúng bản này:
+
+| Việc | Kết quả |
+|------|---------|
+| Lần mở đầu sau khi cài đè | 14,6 giây, dự án giữ nguyên từng byte |
+| Build lại từ đầu | STM32F407 13,7 giây, ESP32 31,7 giây, CMake 2 giây |
+| RAM sau khi build xong | 745 MB, 6 tiến trình, còn trống 2.209 MB |
+| Sập hoặc lỗi giả trong trình soạn thảo | không có |
+
+Khi cài APK khác, đừng chọn bản cũ hơn `88cf989b`: nó sẽ ghi đè phần extension và mất ba bản sửa cuối.
 
 | Commit | Kết quả trên GitHub |
 |--------|---------------------|
 | `3eace5f5` | đạt toàn bộ: APK, phép thử Kotlin, ba mẫu, mọi phép kiểm tra |
 | `f0518bc3` | APK, phép thử Kotlin và ba mẫu đạt; một phép kiểm tra hỏng do lỗi trong chính phép thử, đã sửa ở `86fec4ad` |
-| `86fec4ad` | ba mẫu và mọi phép kiểm tra đạt, APK đã build; phép thử Kotlin còn chạy lúc viết |
+| `86fec4ad` | đạt toàn bộ |
 | `8558f995` | phép kiểm tra đạt; job mẫu dừng vì máy chủ tải Debian báo 503, từ đó có bản sửa `88cf989b` |
-| `88cf989b` | ba mẫu và mọi phép kiểm tra đạt, APK đã build; phép thử Kotlin còn chạy lúc viết |
-| `b1b7408c` | mọi phép kiểm tra đạt; phần còn lại còn chạy lúc viết |
+| `b1b7408c` | ba mẫu và mọi phép kiểm tra đạt, lần này các mẫu được build cùng thư viện tăng tốc; phép thử Kotlin còn chạy lúc viết |
+| `2a7dcc68` (`tab-s8`) | mọi phép kiểm tra đạt, APK đã build; ba mẫu và phép thử Kotlin còn chạy lúc viết |
 
 ## Những việc tôi đã làm trên máy bạn
 
