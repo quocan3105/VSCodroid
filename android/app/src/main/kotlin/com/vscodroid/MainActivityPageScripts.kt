@@ -2312,11 +2312,11 @@ internal fun MainActivity.injectQuickPickTap() {
             window.__vscodroidQuickPickTap = true;
             // Captured at the document: the event does not bubble.
             document.addEventListener('-monaco-gesturetap', function(e) {
-                var origin = e.initialTarget;
-                if (e.__vscodroidTicked || !origin || !origin.closest) return;
-                var label = origin.closest('.quick-input-list .quick-input-list-label');
+                var tapped = e.initialTarget;
+                if (e.__vscodroidTicked || !tapped || !tapped.closest) return;
+                var label = tapped.closest('.quick-input-list .quick-input-list-label');
                 var box = label && label.querySelector('.monaco-checkbox');
-                if (!box || !box.offsetParent || box.contains(origin)) return;
+                if (!box || !box.offsetParent || box.contains(tapped)) return;
                 e.__vscodroidTicked = true;
                 label.click();
             }, true);
