@@ -332,6 +332,8 @@ function syncWorkbenchPageExtension(pagePath, marker, lines) {
 // How long the editor server gets to answer a SIGTERM before it is SIGKILLed.
 // Bounded from outside: ProcessManager force-kills this process a second after
 // sending the signal, so anything at or beyond that never runs at all.
+// The young generation of each V8 isolate, in MiB; see where the server is forked.
+const SEMI_SPACE_MB = 4;
 const CHILD_KILL_AFTER_SIGTERM_MS = 700;
 
 // Product configuration override. Applied with a shallow Object.assign, so each
@@ -1148,6 +1150,18 @@ if (!fs.existsSync(rehEntryPoint)) {
     // same file into this process, so one that does not load has stopped the
     // app before this line runs.
     execArgv.push(`--require=${path.join(SERVER_DIR, 'platform-fix.js')}`);
+
+    // How much garbage each isolate may gather before it looks. Node 24 lets the young
+    // generation of every one of them, the editor server's, the extension host's and the
+    // Pty Host's, grow to 64 MiB and more on a 64-bit device, and what a burst of work grew
+    // is kept. Little of it shows in a session that has just begun. In one that works it
+    // does: checking a large file with TypeScript twice peaks at 279 MB instead of 406 (Node
+    // 24.24 on x86-64, mean of three) and takes as long.
+    //
+    // platform-fix.js takes the flag out of process.execArgv again once V8 has read it. It
+    // holds for the whole process, Workers included, and a Worker handed it by name throws
+    // ERR_WORKER_INVALID_EXEC_ARGV, which would be the extension host and every terminal.
+    execArgv.push(`--max-semi-space-size=${SEMI_SPACE_MB}`);
 
     // Shutting down means the editor server too, and this is the only side that
     // holds a handle on it.

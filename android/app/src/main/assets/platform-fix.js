@@ -20,6 +20,13 @@
  */
 'use strict';
 
+// server.js starts the editor server with a V8 limit that is in force by now, for this
+// process and every Worker it makes. Left in the list it would be handed to those Workers
+// by name, and Node refuses to start one that is given a V8 option.
+process.execArgv = process.execArgv.filter(function (arg) {
+  return !/^--max-semi-space-size=/.test(arg);
+});
+
 if (process.platform === 'android') {
   // Expose real platform for tools that need introspection
   process.env.VSCODROID_REAL_PLATFORM = 'android';

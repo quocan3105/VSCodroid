@@ -78,7 +78,7 @@ class TsServerMemoryCapTest {
     }
 
     @Test
-    fun `tsServerMemoryCeilingMb caps RAM up to 4 GB proportionally and leaves larger devices uncapped`() {
+    fun `tsServerMemoryCeilingMb caps RAM up to 4 GB proportionally, up to 12 GB at 1536 MB, and leaves larger devices uncapped`() {
         assertEquals(256, tsServerMemoryCeilingMb(totalRamMb = 0L, isLowRam = true))
         assertEquals(256, tsServerMemoryCeilingMb(totalRamMb = 8192L, isLowRam = true))
         assertNull(tsServerMemoryCeilingMb(totalRamMb = 0L, isLowRam = false))
@@ -88,12 +88,15 @@ class TsServerMemoryCapTest {
         assertEquals(371, tsServerMemoryCeilingMb(totalRamMb = 2968L, isLowRam = false))
         assertEquals(384, tsServerMemoryCeilingMb(totalRamMb = 3072L, isLowRam = false))
         assertEquals(512, tsServerMemoryCeilingMb(totalRamMb = 4096L, isLowRam = false))
-        assertNull(tsServerMemoryCeilingMb(totalRamMb = 4097L, isLowRam = false))
-        assertNull(tsServerMemoryCeilingMb(totalRamMb = 8192L, isLowRam = false))
+        assertEquals(1536, tsServerMemoryCeilingMb(totalRamMb = 4097L, isLowRam = false))
+        // What an 8 GB Galaxy Tab S8 reports once the kernel has taken its share.
+        assertEquals(1536, tsServerMemoryCeilingMb(totalRamMb = 7340L, isLowRam = false))
+        assertEquals(1536, tsServerMemoryCeilingMb(totalRamMb = 12288L, isLowRam = false))
+        assertNull(tsServerMemoryCeilingMb(totalRamMb = 12289L, isLowRam = false))
     }
 
     @Test
-    fun `createDefaultSettingsImpl writes maxTsServerMemory only when device RAM is at most 4 GB`() {
+    fun `createDefaultSettingsImpl writes maxTsServerMemory only when device RAM is at most 12 GB`() {
         stubRam(totalMb = 3072L, isLowRam = false)
         assertEquals(384, tsServerMemoryCeilingForDevice(context))
         val settingsFile = File(Environment.getMachineSettingsPath(context))
@@ -103,7 +106,7 @@ class TsServerMemoryCapTest {
         assertEquals(384, lowRamJson.getInt(TS_SERVER_MAX_MEMORY_KEY))
 
         settingsFile.delete()
-        stubRam(totalMb = 8192L, isLowRam = false)
+        stubRam(totalMb = 16384L, isLowRam = false)
         assertNull(tsServerMemoryCeilingForDevice(context))
 
         FirstRunSetup(context).createDefaultSettingsImpl()

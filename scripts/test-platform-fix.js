@@ -45,6 +45,39 @@ function run(scriptPath, args = [], env = {}) {
     return JSON.parse(out);
 }
 
+// The limit server.js puts on the editor server's young generation. It has to hold in the
+// process and in a Worker, and it must not be handed on: a Worker that is given a V8 option
+// does not start, and the extension host and the terminals are Workers.
+{
+    const script = path.join(tmp, 'worker.js');
+    fs.writeFileSync(script, `
+        const { Worker, isMainThread, parentPort } = require('worker_threads');
+        const v8 = require('v8');
+        const biggest = () => {
+            const keep = [];
+            let most = 0;
+            for (let i = 0; i < 2e6; i++) {
+                keep[i % 200000] = { i, a: [i] };
+                if (i % 50000 === 0) most = Math.max(most, v8.getHeapSpaceStatistics().find((s) => s.space_name === 'new_space').space_size);
+            }
+            return most / 1048576;
+        };
+        if (isMainThread) {
+            const worker = new Worker(__filename, { execArgv: process.execArgv });
+            worker.on('error', (e) => { console.log(JSON.stringify({ error: e.code })); });
+            worker.on('message', (inWorker) => console.log(JSON.stringify({ execArgv: process.execArgv, here: biggest(), inWorker })));
+        } else parentPort.postMessage(biggest());
+    `);
+    const limited = spawnSync(process.execPath, ['--max-semi-space-size=4', `--require=${FIX}`, script], { encoding: 'utf8' });
+    assert.strictEqual(limited.status, 0, limited.stderr);
+    const seen = JSON.parse(limited.stdout);
+    assert.deepStrictEqual(seen.execArgv, [`--require=${FIX}`], 'the V8 limit is still handed on, or more than it was taken out');
+    assert.ok(seen.here <= 8 && seen.inWorker <= 8, `the young generation grew past its limit: ${limited.stdout}`);
+    const server = fs.readFileSync(path.resolve(__dirname, '../android/app/src/main/assets/server.js'), 'utf8');
+    assert.match(server, /execArgv\.push\(`--max-semi-space-size=\$\{SEMI_SPACE_MB\}`\)/, 'server.js no longer sets the limit this file checks');
+    console.log('ok   the young generation limit holds in the server and its Workers, and is not handed on');
+}
+
 const NM = path.join(tmp, 'node_modules');
 
 const cases = [

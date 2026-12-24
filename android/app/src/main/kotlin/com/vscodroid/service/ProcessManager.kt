@@ -2359,7 +2359,7 @@ class ProcessManager internal constructor(
      * proportional cap via [tsServerMemoryCeilingMb] (`256` on low-RAM devices,
      * `clamp(totalRamMb / 8, 256, 512)` on <= 4096 MB) and writes it into
      * `Machine/settings.json` unless the user has already configured that key;
-     * devices above 4 GB retain upstream's 3072 default.
+     * devices up to 12 GB get 1536, and larger ones retain upstream's 3072 default.
      */
     private fun heapCeilingForDevice(): Int = try {
         val am = context.getSystemService(ActivityManager::class.java)
@@ -3300,21 +3300,25 @@ internal fun heapCeilingMb(totalRamMb: Long, isLowRam: Boolean, requestedMb: Int
     ).toInt()
 }
 
+/** Devices with more than this keep upstream's own ceiling for the TypeScript server. */
+private const val TS_SERVER_CAPPED_UP_TO_MB = 12L * 1024
+
 /**
- * Proportional `typescript.tsserver.maxTsServerMemory` ceiling (in MB) for devices
- * with at most 4 GB of RAM, or `null` when upstream's default (3072 MB) should stand.
+ * `typescript.tsserver.maxTsServerMemory` ceiling (in MB) for devices with at most 12 GB
+ * of RAM, proportional up to 4 GB, or `null` when upstream's default (3072 MB) should stand.
  *
  * `typescript-language-features` spawns up to two `tsserver.js` processes (semantic
- * and syntax) passing `--max-old-space-size=<maxTsServerMemory>`. Keeping each
+ * and syntax, though the welcome extension's defaults ask for the first alone) passing `--max-old-space-size=<maxTsServerMemory>`. Keeping each
  * capped at `clamp(T / 8, 256, 512)` on <= 4096 MB devices (and `256` when
  * `isLowRam` is true) prevents two 3072 MB V8 heaps from triggering Android's LMK
- * alongside the editor server isolates.
+ * alongside the editor server isolates. A tablet with 8 GB is no different in kind: one
+ * such heap is most of what Android leaves an app there, so up to 12 GB it gets 1536.
  */
 internal fun tsServerMemoryCeilingMb(totalRamMb: Long, isLowRam: Boolean): Int? {
     if (isLowRam) return HEAP_CEILING_MIN_MB
     if (totalRamMb <= 0) return null
     if (totalRamMb <= 4096L) return (totalRamMb / 8L).coerceIn(256L, 512L).toInt()
-    return null
+    return if (totalRamMb <= TS_SERVER_CAPPED_UP_TO_MB) 1536 else null
 }
 
 /** Reads device RAM via [ActivityManager] and returns [tsServerMemoryCeilingMb], or `null` if unreadable. */

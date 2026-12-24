@@ -327,6 +327,11 @@ async function main() {
             'yaml',
         ];
         const contributedDefaults = MANIFEST.contributes.configurationDefaults;
+        // One TypeScript server in place of three processes: the second for syntax and the
+        // one that fetches types are a quarter of a gigabyte together, and two of the
+        // thirty-two processes Android lets every app on the device share.
+        assert.strictEqual(contributedDefaults['js/ts.tsserver.useSyntaxServer'], 'never');
+        assert.strictEqual(contributedDefaults['js/ts.tsserver.automaticTypeAcquisition.enabled'], false);
         assert.strictEqual(
             contributedDefaults['editor.colorDecoratorsActivatedOn'],
             'click',

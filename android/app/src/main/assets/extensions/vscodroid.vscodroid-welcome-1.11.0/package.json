@@ -2,7 +2,7 @@
   "name": "vscodroid-welcome",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "publisher": "vscodroid",
   "engines": {
     "vscode": "^1.96.0"
@@ -45,6 +45,8 @@
       "workbench.layoutControl.enabled": false,
       "terminal.integrated.fontSize": 13,
       "terminal.integrated.stickyScroll.enabled": false,
+      "js/ts.tsserver.useSyntaxServer": "never",
+      "js/ts.tsserver.automaticTypeAcquisition.enabled": false,
       "[css]": {
         "editor.defaultFormatter": "esbenp.prettier-vscode"
       },
