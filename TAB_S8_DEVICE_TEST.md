@@ -41,9 +41,12 @@ Thứ tự ưu tiên khi thiếu thời gian:
 
 Khoảng mỗi giờ `git fetch` rồi `git merge origin/tab-s8` vào nhánh laptop để nhận bản sửa. Không đẩy thẳng lên `tab-s8`, không force push.
 
-## Lưu ý đã biết (2h00 ngày 25/12)
+## Lưu ý đã biết (4h00 ngày 25/12)
 
-- Mọi commit của laptop tới `c448444e` đã được soát, chạy đủ 83 phép kiểm tra và gộp vào `tab-s8`.
+- `bf7530a2` đạt mọi thứ trên GitHub: APK, 7308 phép thử Kotlin, cả ba mẫu, mọi phép kiểm tra. Đây là bản dự phòng nếu bản sau có lỗi.
+- Mọi commit của laptop tới `3eace5f5` đã được soát và gộp vào `tab-s8`.
+- **Chốt lúc 5h00:** sau giờ đó không đổi Kotlin, C, thư viện hay extension nữa, để APK cuối kịp chạy hết phép thử trước 6h. Từ 5h00 chỉ thử và viết báo cáo.
+- **Còn thiếu trong báo cáo:** bảng RAM (bước 7: lúc vừa mở; khi mở dự án STM32 và một file C; khi đang build; sau 10 phút để yên), và một lần chạy lại các bước chính trên APK mới nhất của `tab-s8` cài đè lên máy.
 - **APK cài đè được lên máy** là bản của nhánh `tab-s8` (khóa ký giống bản đang cài). Sau mỗi lần gộp, lấy bản mới nhất từ lần chạy của nhánh đó, cài đè rồi thử lại các bản sửa Kotlin và C (thanh trạng thái, danh sách chọn, `/system/bin/sh`), vì trước đó chúng chỉ được thử tạm.
 - Hai phép thử `PhantomLimitTest` hỏng trên GitHub vì gọi qua `buildProcessEnvironment`; đã sửa ở `tab-s8`. Hãy gộp `tab-s8` trước khi sửa tiếp hai file đó.
 - Mọi phép thử Kotlin mất 35 phút mỗi lần, chạy sau khi APK đã tải lên, nên không cần chờ chúng để lấy APK. Gom commit rồi đẩy một lần, để không có quá nhiều lần build xếp hàng.
