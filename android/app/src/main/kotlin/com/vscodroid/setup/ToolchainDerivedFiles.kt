@@ -65,8 +65,9 @@ internal class ToolchainDerivedFiles(private val manager: ToolchainManager) {
 
         /**
          * What runs a git helper or an npm launcher. The scripts are POSIX `sh`,
-         * and this is a file the app may execute, which the trampoline hands to
-         * the loader with the script as its argument.
+         * and this is a file the app may execute, which the trampoline starts by
+         * itself with the script as its argument. Not through the loader: Samsung
+         * lets no app open this file to read it.
          */
         private const val SYSTEM_SHELL = "/system/bin/sh"
 

@@ -22,6 +22,11 @@ class ExecTrampolineTest(unittest.TestCase):
         declaration = 'static const char *kLoader = "/system/bin/linker64";'
         assert source.count(declaration) == 1
         source = source.replace(declaration, f"static const char *kLoader = {json.dumps(sys.executable)};")
+        declaration = 'static const char *kSystem = "/system/";'
+        assert source.count(declaration) == 1
+        cls.system = cls.root / "system"
+        cls.system.mkdir()
+        source = source.replace(declaration, f"static const char *kSystem = {json.dumps(str(cls.system) + '/')};")
         c_file = cls.root / "trampoline.c"
         c_file.write_text(source)
         cls.command = cls.root / "java"
@@ -54,6 +59,21 @@ class ExecTrampolineTest(unittest.TestCase):
             result = self.invoke(row, ["caller"])
             self.assertEqual(0, result.returncode, result.stderr)
             self.assertEqual(row + ["caller"], json.loads(result.stdout))
+
+    def test_a_program_of_the_system_is_started_by_itself(self):
+        # Not Python, so handing it to the loader of this test fails as the device's does.
+        shell = self.system / "sh"
+        shell.write_text("#!/bin/sh\nprintf '%s\\n' \"$0\" \"$@\"\n")
+        shell.chmod(0o755)
+        result = self.run_table("\t".join(["java", str(shell), "script path.sh"]) + "\n", caller_args=["a b", ""])
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual([str(shell), "script path.sh", "a b", ""], result.stdout.decode().split("\n")[:-1])
+
+    def test_a_directory_named_like_the_systems_still_needs_the_loader(self):
+        beside = self.root / "system-like.py"
+        beside.write_text(self.target.read_text())
+        result = self.run_table("\t".join(["java", str(beside), "x"]) + "\n")
+        self.assertEqual(["x"], json.loads(result.stdout), result.stderr)
 
     def test_eight_arguments_are_kept_including_an_empty_one(self):
         args = ["", "2", "3", "4", "5", "6", "7", "8"]

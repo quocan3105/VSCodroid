@@ -75,6 +75,17 @@
 // from Termux's prefix unless told otherwise). They go between the target and
 // the caller's own arguments, in the order the row lists them.
 //
+// A target of the system's own, which is `/system/bin/sh` in the rows for the
+// npm launchers and for git's and the server's scripts, is started by itself
+// and not through the loader. The app may execute it where it is, and handing
+// it to the loader asks for more than that: the loader opens the file to read
+// it. Samsung refuses that read for `sh`, `am` and `logcat` and still runs
+// them (measured on a Galaxy Tab S8 with Android 16: `head -c 4
+// /system/bin/sh` is "Operation not permitted" to the app and to adb alike),
+// so there every one of those rows ended in `unable to open file
+// "/system/bin/sh"`: npm from a task, git submodule, the prompt for a password
+// on a push, the editor for a commit message, and `vscodroid <file>`.
+//
 // Where a terminal preloads the exec interceptor, a start by absolute path does
 // run, through the interceptor, and it reads the same row for the same options
 // (exec-table-row.c), so $JAVA_HOME/bin/java is started as `java` is.
@@ -88,11 +99,14 @@
 #include <unistd.h>
 
 // The loader the app is allowed to execute. Hardcoded rather than read from the
-// table, so a table an attacker could write still cannot name a different
-// program to run; and it is the same constant `ToolchainManager.systemLoader`
-// writes into the shell functions, so the two mechanisms produce identical
-// process trees.
+// table, so what is executed is this or a file of the read-only system, never
+// one a table names elsewhere; and it is the same constant
+// `ToolchainManager.systemLoader` writes into the shell functions, so the two
+// mechanisms produce identical process trees.
 static const char *kLoader = "/system/bin/linker64";
+
+// Where a target needs no loader. See the top of this file.
+static const char *kSystem = "/system/";
 
 // How many arguments a row may carry after its target. Eight covers the longest
 // row written today (a JDK launcher's three VM options) with room; a longer one
@@ -247,20 +261,21 @@ int main(int argc, char **argv) {
         return EXIT_NOT_FOUND;
     }
 
-    // loader, target, the row's arguments, argv[1..], NULL.
+    // loader unless the target is the system's, target, the row's arguments, argv[1..], NULL.
     char **next = calloc((size_t)argc + MAX_ROW_ARGS + 3, sizeof(char *));
     if (!next) {
         fprintf(stderr, "vscodroid: %s: out of memory\n", name);
         return EXIT_CANNOT_EXEC;
     }
     int n = 0;
-    next[n++] = (char *)kLoader;
+    const char *program = strncmp(target, kSystem, strlen(kSystem)) == 0 ? target : kLoader;
+    if (program == kLoader) next[n++] = (char *)kLoader;
     next[n++] = target;
     for (int i = 0; i < nargs; i++) next[n++] = args[i];
     for (int i = 1; i < argc; i++) next[n++] = argv[i];
     next[n] = NULL;
 
-    execv(kLoader, next);
-    fprintf(stderr, "vscodroid: %s: cannot run %s: %s\n", name, kLoader, strerror(errno));
+    execv(program, next);
+    fprintf(stderr, "vscodroid: %s: cannot run %s: %s\n", name, program, strerror(errno));
     return EXIT_CANNOT_EXEC;
 }
