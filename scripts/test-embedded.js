@@ -389,12 +389,15 @@ test('a command inside Debian starts without the libraries of the app', async ()
     write(at('linux/debian/usr/bin/env'), '');
     write(at('linux/debian/usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1'), '');
     write(at('bin/proot'), '#!/bin/sh\nfor a; do echo "$a"; done\n', 0o755);
-    const env = { ...process.env, HOME: at('home'), PREFIX: at('usr'), VSCODROID_LINUX_DIR: at('linux'), VSCODROID_PROOT: at('bin/proot') };
+    fs.mkdirSync(at('projects'));
+    const env = { ...process.env, HOME: at('home'), PREFIX: at('usr'), VSCODROID_LINUX_DIR: at('linux'), VSCODROID_PROOT: at('bin/proot'), PROJECTS_DIR: at('projects') };
     const args = good(await run(process.execPath, [CLI, 'linux', 'run', '--', 'make'], env)).trim().split('\n');
     const first = args.indexOf('/usr/bin/env');
     assert.deepStrictEqual(args.slice(first - 3, first + 2),
         ['/usr/lib/ld-linux-aarch64.so.1', '--library-path', '/usr/lib/aarch64-linux-gnu', '/usr/bin/env', '-i']);
     assert.strictEqual(args.at(-1), 'make');
+    // New projects of PlatformIO Home go where the editor can open them.
+    assert.ok(args.includes(`PLATFORMIO_SETTING_PROJECTS_DIR=${at('projects')}`), args.join('\n'));
 });
 
 const GCC_SAYS = (target, ...folders) => `Using built-in specs.\nTarget: ${target}\n#include "..." search starts here:\n`

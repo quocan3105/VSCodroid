@@ -183,6 +183,9 @@ function guestEnv(extra) {
         // For clangd, in the projects that do not ask for it themselves.
         CMAKE_EXPORT_COMPILE_COMMANDS: 'ON',
     };
+    // Where PlatformIO Home puts a new project. Its own choice is in /root, and the editor sees no such folder.
+    const projects = process.env.PROJECTS_DIR;
+    if (projects && fs.existsSync(projects)) env.PLATFORMIO_SETTING_PROJECTS_DIR = projects;
     for (const [key, value] of Object.entries(process.env)) {
         // The proxies are the app's own, which resolves names the way Android does.
         if (/^(PLATFORMIO_|https?_proxy$|no_proxy$|PIP_INDEX_URL$|COLORTERM$|FORCE_COLOR$|CMAKE_|CC$|CXX$)/i.test(key)) env[key] = value;
