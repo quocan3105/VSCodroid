@@ -335,6 +335,20 @@ with tarfile.open(sys.argv[1], "w:gz") as tar:
     assert.ok(!fs.existsSync(at('escaped')));
 });
 
+test('a command inside Debian starts without the libraries of the app', async () => {
+    const at = (...p) => path.join(TMP, 'clean-env', ...p);
+    const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode }); };
+    write(at('linux/debian/usr/bin/env'), '');
+    write(at('linux/debian/usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1'), '');
+    write(at('bin/proot'), '#!/bin/sh\nfor a; do echo "$a"; done\n', 0o755);
+    const env = { ...process.env, HOME: at('home'), PREFIX: at('usr'), VSCODROID_LINUX_DIR: at('linux'), VSCODROID_PROOT: at('bin/proot') };
+    const args = good(await run(process.execPath, [CLI, 'linux', 'run', '--', 'make'], env)).trim().split('\n');
+    const first = args.indexOf('/usr/bin/env');
+    assert.deepStrictEqual(args.slice(first - 3, first + 2),
+        ['/usr/lib/ld-linux-aarch64.so.1', '--library-path', '/usr/lib/aarch64-linux-gnu', '/usr/bin/env', '-i']);
+    assert.strictEqual(args.at(-1), 'make');
+});
+
 test('the PlatformIO extension finds the installed Core through the Python on PATH', async () => {
     const at = (...p) => path.join(TMP, 'pio-ide', ...p);
     const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode }); };

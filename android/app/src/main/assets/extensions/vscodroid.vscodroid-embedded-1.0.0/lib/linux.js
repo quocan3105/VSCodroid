@@ -169,13 +169,25 @@ function guestEnv(extra) {
     return { ...env, ...extra };
 }
 
+/**
+ * `env -i`, started by Debian's own loader. proot needs the app's LD_LIBRARY_PATH, and what it
+ * starts first still has it: the app's libraries are at the same path inside, among them a
+ * libc.so.6 that only stands in for GNU's, and with that one `env` does not start.
+ */
+function cleanEnv() {
+    const loader = '/usr/lib/ld-linux-aarch64.so.1';
+    const own = fs.existsSync(path.join(rootfs(), 'usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1'))
+        ? [loader, '--library-path', '/usr/lib/aarch64-linux-gnu'] : [];
+    return [...own, '/usr/bin/env', '-i'];
+}
+
 /** Starts `command` inside and resolves with its exit code. */
 async function run(command, { cwd = process.cwd(), env = {}, stdio = 'inherit', onOutput } = {}) {
     if (!fs.existsSync(path.join(rootfs(), 'usr/bin/env'))) {
         throw new Error('The Linux tools are not installed. Run: droidflash linux install platformio');
     }
     const inside = Object.entries(guestEnv(env)).map(([k, v]) => `${k}=${v}`);
-    const args = [...(await prootArgs(cwd)), '/usr/bin/env', '-i', ...inside, ...command];
+    const args = [...(await prootArgs(cwd)), ...cleanEnv(), ...inside, ...command];
     return new Promise((resolve, reject) => {
         const child = spawn(proot(), args, { cwd: fs.existsSync(cwd) ? cwd : '/', env: hostEnv(), stdio: onOutput ? ['ignore', 'pipe', 'pipe'] : stdio });
         if (onOutput) for (const s of [child.stdout, child.stderr]) s.on('data', (d) => onOutput(d.toString()));
