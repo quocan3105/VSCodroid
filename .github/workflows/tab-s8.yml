@@ -6,7 +6,7 @@ name: Tab S8
 # first time. fetch-vscode-oss.sh refuses that server when this branch changes a patch.
 on:
   push:
-    branches: [tab-s8]
+    branches: [tab-s8, tab-s8-device]
   workflow_dispatch:
 
 concurrency:
