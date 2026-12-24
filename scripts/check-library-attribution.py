@@ -144,6 +144,8 @@ BINARY_MAGIC = (
 # at all -- it is loaded beside musl's and calls the kernel directly;
 # libselfexe.so is compiled here from scripts/selfexe-shim.c against Bionic
 # alone; and so is libmove-noreplace.so, from scripts/move-noreplace.c.
+# libinclude-cache.so is compiled here from scripts/include-cache.c, freestanding,
+# and is loaded beside the glibc of the Debian the compilers for chips run in.
 LIBRARIES = {
     # --- built here, MIT, no third-party obligation ---
     "libglibc-shim.so": ("VSCodroid", "MIT"),
@@ -162,6 +164,7 @@ LIBRARIES = {
     "libseccomp-shim.so": ("VSCodroid", "MIT"),
     "libselfexe.so": ("VSCodroid", "MIT"),
     "libmove-noreplace.so": ("VSCodroid", "MIT"),
+    "libinclude-cache.so": ("VSCodroid", "MIT"),
     # --- copyleft: attribution AND a source offer ---
     "libbash.so": ("Bash", "GPL-3.0"),
     "libgit.so": ("Git", "GPL-2.0"),

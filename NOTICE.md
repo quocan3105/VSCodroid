@@ -77,7 +77,7 @@ formats this device cannot execute are counted too. A Windows launcher or a .NET
 assembly is redistributed inside the APK on its own terms whether or not
 anything here can run it.
 
-Excluded as first-party: `libglibc-shim.so` and its companion stubs, which carry glibc's soname but are built from this repository's own source, and `libexec-trampoline.so`, `libclaude-launch.so`, `libseccomp-shim.so`, `libmove-noreplace.so` and `libselfexe.so`, built from `scripts/exec-trampoline.c`, `scripts/claude-launch.c`, `scripts/seccomp-shim.c`, `scripts/move-noreplace.c` and `scripts/selfexe-shim.c` here.
+Excluded as first-party: `libglibc-shim.so` and its companion stubs, which carry glibc's soname but are built from this repository's own source, and `libexec-trampoline.so`, `libclaude-launch.so`, `libseccomp-shim.so`, `libmove-noreplace.so`, `libinclude-cache.so` and `libselfexe.so`, built from `scripts/exec-trampoline.c`, `scripts/claude-launch.c`, `scripts/seccomp-shim.c`, `scripts/move-noreplace.c`, `scripts/include-cache.c` and `scripts/selfexe-shim.c` here.
 
 Naming a project is not the notice. MIT, the BSD family, ISC, NCSA, the Unicode and ICU licences and Apache-2.0 section 4 all ask for the copyright and permission text to be handed over with the binary, so every component below ships its own upstream notice beside it, almost all of them under `usr/share/doc/<termux package>`. Termux's `libicu` and Alpine's `musl` carry no usable notice of their own, so `licenses/LICENSE.ICU` and `licenses/COPYRIGHT.musl` are placed in their stead, and ripgrep's travels inside the npm package the server tree brings it in. `docs/LEGAL_NOTICES.md` records why for each.
 

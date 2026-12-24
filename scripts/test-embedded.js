@@ -404,6 +404,35 @@ test('a command inside Debian starts without the libraries of the app', async ()
     assert.strictEqual(args.at(-1), 'make');
     // New projects of PlatformIO Home go where the editor can open them.
     assert.ok(args.includes(`PLATFORMIO_SETTING_PROJECTS_DIR=${at('projects')}`), args.join('\n'));
+    assert.ok(!args.some((a) => /^(LD_PRELOAD|VSCODROID_LISTED)=/.test(a)), args.join('\n'));
+});
+
+test('the compilers inside Debian load the include cache, and a newer one after an update', async () => {
+    const at = (...p) => path.join(TMP, 'include-cache', ...p);
+    const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode }); };
+    write(at('linux/debian/usr/bin/env'), '');
+    write(at('bin/proot'), '#!/bin/sh\nfor a; do echo "$a"; done\n', 0o755);
+    const kept = at('linux/debian/usr/local/lib/libinclude-cache.so');
+    write(kept, 'of an older app');
+    // The app's own, where this runs in the app.
+    const own = path.join(path.dirname(process.execPath), 'libinclude-cache.so');
+    const carried = fs.existsSync(own) ? own : at('lib/libinclude-cache.so');
+    if (carried !== own) write(carried, 'of this app');
+    const env = {
+        ...process.env, HOME: at('home'), PREFIX: at('usr'), VSCODROID_LINUX_DIR: at('linux'), VSCODROID_PROOT: at('bin/proot'),
+        TERMUX_APP__DATA_DIR: at(), LD_LIBRARY_PATH: [process.env.LD_LIBRARY_PATH, at('lib')].filter(Boolean).join(':'),
+    };
+    const start = async () => good(await run(process.execPath, [CLI, 'linux', 'run', '--', 'make'], env)).trim().split('\n');
+    const args = await start();
+    assert.ok(args.includes('LD_PRELOAD=/usr/local/lib/libinclude-cache.so'), args.join('\n'));
+    const listed = args.find((a) => a.startsWith('VSCODROID_LISTED=')).split('=')[1].split(':');
+    // Not shared storage, where a header is found by another spelling of its name too.
+    assert.deepStrictEqual([listed.slice(0, 2), listed.includes(at()), listed.some((p) => /^\/(storage|sdcard)/.test(p))], [['/usr', '/opt'], true, false]);
+    assert.ok(fs.readFileSync(kept).equals(fs.readFileSync(carried)));
+    const { ino } = fs.statSync(kept);
+    await start();
+    assert.strictEqual(fs.statSync(kept).ino, ino, 'it is copied only when it is another');
+    assert.deepStrictEqual(fs.readdirSync(path.dirname(kept)), ['libinclude-cache.so']);
 });
 
 test('a build inside Debian ends with the command or the terminal that started it', async () => {

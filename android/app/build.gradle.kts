@@ -1554,6 +1554,8 @@ val requiredJniLibs = listOf(
     "libexec-trampoline.so",
     "libgit.so",
     "libgit-remote-curl.so",
+    // What the compilers for chips load first. Missing, a build for an ESP32 takes three times as long.
+    "libinclude-cache.so",
     "libldmusl.so",
     "libmake.so",
     // What moves a device folder's kept copy to a free name without replacing a file
@@ -1583,6 +1585,7 @@ val jniLibProducers = mapOf(
     "libexec-trampoline.so" to "scripts/build-exec-trampoline.sh",
     "libgit.so" to "scripts/download-termux-tools.sh",
     "libgit-remote-curl.so" to "scripts/download-termux-tools.sh",
+    "libinclude-cache.so" to "scripts/build-include-cache.sh",
     "libldmusl.so" to "scripts/download-musl-loader.sh",
     "libmake.so" to "scripts/download-termux-tools.sh",
     "libmove-noreplace.so" to "scripts/build-move-noreplace.sh",

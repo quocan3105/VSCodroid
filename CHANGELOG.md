@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Embedded: Install Compilers** installs PlatformIO, or Arm GCC with CMake for STM32CubeMX projects, in a small Debian that runs without root.
 - `clangd` completes code in those projects: a build tells it where the compiler inside Debian keeps its headers.
 - The files of the libraries and compilers open read-only, so a stray tap on a header does not change the library.
+- The compilers for chips find their headers without asking about every include folder: an ESP32 project that took 83 seconds to build on a Galaxy Tab S8 takes 31.
 
 ### Changed
 

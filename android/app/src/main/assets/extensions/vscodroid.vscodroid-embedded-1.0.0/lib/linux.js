@@ -170,6 +170,24 @@ async function prootArgs(cwd) {
     return args;
 }
 
+/**
+ * What cc1 and cc1plus load first, or null. It lists each include folder once, instead of asking
+ * proot whether each header is in each (scripts/include-cache.c). It is kept inside,
+ * where the app's own libraries cannot be seen, and renamed into place because a compiler that
+ * runs has the old one open.
+ */
+function includeCache() {
+    const inside = '/usr/local/lib/libinclude-cache.so', kept = path.join(rootfs(), inside), carried = native('libinclude-cache.so');
+    try {
+        const is = carried && fs.readFileSync(carried);
+        if (is && !(fs.existsSync(kept) && is.equals(fs.readFileSync(kept)))) {
+            fs.writeFileSync(`${kept}.${process.pid}`, is);
+            fs.renameSync(`${kept}.${process.pid}`, kept);
+        }
+    } catch { /* It saves time, and nothing needs it. */ }
+    return fs.existsSync(kept) ? inside : null;
+}
+
 /** The environment inside: its own, and of the app's only what still means something there. */
 function guestEnv(extra) {
     const env = {
@@ -186,6 +204,12 @@ function guestEnv(extra) {
     // Where PlatformIO Home puts a new project. Its own choice is in /root, and the editor sees no such folder.
     const projects = process.env.PROJECTS_DIR;
     if (projects && fs.existsSync(projects)) env.PLATFORMIO_SETTING_PROJECTS_DIR = projects;
+    const cache = includeCache();
+    if (cache) {
+        env.LD_PRELOAD = cache;
+        // Not shared storage, where foo.h is also Foo.h, nor a folder that has mounts in it, which no list shows.
+        env.VSCODROID_LISTED = ['/usr', '/opt', ...sharedPaths().filter((p) => !/^\/(?:storage|sdcard|system|apex)$/.test(p))].join(':');
+    }
     for (const [key, value] of Object.entries(process.env)) {
         // The proxies are the app's own, which resolves names the way Android does.
         if (/^(PLATFORMIO_|https?_proxy$|no_proxy$|PIP_INDEX_URL$|COLORTERM$|FORCE_COLOR$|CMAKE_|CC$|CXX$)/i.test(key)) env[key] = value;

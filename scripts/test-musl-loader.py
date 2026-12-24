@@ -286,6 +286,7 @@ class DownloadAndBuildScriptsTest(unittest.TestCase):
             "build-claude-shim.sh": (("CLAUDE_SHIM_OUT_DIR",), "android/app/src/main/jniLibs/arm64-v8a", None),
             "build-selfexe-shim.sh": (("SELFEXE_OUT_DIR",), "android/app/src/main/assets/usr/lib", None),
             "build-move-noreplace.sh": (("MOVE_NOREPLACE_OUT_DIR",), "android/app/src/main/jniLibs/arm64-v8a", None),
+            "build-include-cache.sh": (("INCLUDE_CACHE_OUT_DIR",), "android/app/src/main/jniLibs/arm64-v8a", None),
             "build-glibc-shim.sh": (("GLIBC_SHIM_OUT_DIR", "GLIBC_SHIM_WORK_DIR"), "android/app/src/main/assets/usr/lib",
                                     ".build/glibc-shim"),
             "build-native-addons.sh": (("NATIVE_ADDONS_WORK_DIR",), ".build/native-addons", None),

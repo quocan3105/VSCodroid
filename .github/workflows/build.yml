@@ -358,6 +358,12 @@ jobs:
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
         run: bash scripts/build-move-noreplace.sh
+
+      # What the compilers for chips load first. Not skipped on a cache hit, as above.
+      - name: Build the include cache
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
+        run: bash scripts/build-include-cache.sh
       # Two `ls ... || true` lines stood here under this name, which is a
       # listing rather than a check: nothing it could print would fail the job,
       # an entirely empty assets tree included. That tree is gitignored build

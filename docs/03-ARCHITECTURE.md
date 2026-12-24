@@ -104,7 +104,7 @@ flowchart TD
       GATEWAY["EditorGateway (app process lifetime)<br/>127.0.0.1:PORT"]
     end
 
-    LIBS["Native Libraries (jniLibs)<br/>libnode.so, libpython.so, libgit.so, libgit-remote-curl.so,<br/>libbash.so, libtmux.so, libmake.so, libxargs.so, libripgrep.so,<br/>libssh.so, libssh-keygen.so, libscp.so, libsftp.so, libldmusl.so, libproot.so, libproot-loader.so, libexec-trampoline.so,<br/>libclaude-launch.so, libseccomp-shim.so, libmove-noreplace.so"]
+    LIBS["Native Libraries (jniLibs)<br/>libnode.so, libpython.so, libgit.so, libgit-remote-curl.so,<br/>libbash.so, libtmux.so, libmake.so, libxargs.so, libripgrep.so,<br/>libssh.so, libssh-keygen.so, libscp.so, libsftp.so, libldmusl.so, libproot.so, libproot-loader.so, libexec-trampoline.so,<br/>libclaude-launch.so, libseccomp-shim.so, libmove-noreplace.so, libinclude-cache.so"]
   end
 
   EXTRAROW --> WEBVIEW
@@ -471,6 +471,7 @@ flowchart TD
   D --> D11["libclaude-launch.so, libseccomp-shim.so (start the Claude Code CLI)"]
   D --> D12["libmove-noreplace.so (moves a device folder's kept copy to a free name)"]
   D --> D13["libproot.so, libproot-loader.so (run the compilers for chips)"]
+  D --> D14["libinclude-cache.so (finds their headers without asking proot)"]
   B --> E["assets/"]
   E --> E1["vscode-reh/ (Code - OSS server, and the web client it serves)"]
   E --> E2["usr/lib/ (libpython3.x.so, ICU, OpenSSL, libc++_shared.so and the rest of Node's dependencies)"]

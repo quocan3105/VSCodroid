@@ -283,6 +283,9 @@ jobs:
       - name: Check the move helper with the host compiler
         run: python3 scripts/test-move-noreplace.py
 
+      - name: Check the include cache with the host compiler
+        run: python3 scripts/test-include-cache.py
+
       - name: Check the download and native build scripts offline
         run: python3 scripts/test-musl-loader.py
 
