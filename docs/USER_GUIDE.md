@@ -1473,6 +1473,9 @@ above. ST's own STM32Cube extensions cannot run here: they come for PCs only and
 - **Library files are read-only**, so that a stray tap on a header you went to does not change the
   library. The message that appears when you type in one offers to change that.
 - **Debugging** with breakpoints is not available, only building, flashing and the serial monitor.
+- **Keep the app in sight during a long build.** Behind another app it goes on, but Samsung gives an
+  app nobody sees only the four slow cores: a build of 14 seconds on a Galaxy Tab S8 took 53 there.
+  Half of a split screen counts as in sight, also while you use the other half.
 - **Two boards at once.** The buttons ask which port to monitor. Commands take `--device` with a part
   of the name that `droidflash list` shows.
 - **Power.** The tablet feeds the board. One with motors, a display or a radio at full power wants a
