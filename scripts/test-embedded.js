@@ -304,6 +304,37 @@ test('pio arguments are understood the way PlatformIO does', () => {
     assert.throws(() => flashJob({ prog_path: '/p/firmware.elf' }, { platform: 'atmelavr' }), /not supported on Android/);
 });
 
+test('the root filesystem is unpacked with its dates, without hard links, and nowhere else', async () => {
+    const at = (...p) => path.join(TMP, 'untar', ...p);
+    fs.mkdirSync(at(), { recursive: true });
+    const pack = (name, members) => run('python3', ['-c', `
+import io, json, sys, tarfile
+with tarfile.open(sys.argv[1], "w:gz") as tar:
+    for m in json.loads(sys.argv[2]):
+        info = tarfile.TarInfo(m["name"])
+        info.mtime = 1000000000
+        info.type = m.get("type", "0").encode()
+        info.linkname = m.get("link", "")
+        data = m.get("data", "").encode()
+        info.size = len(data)
+        tar.addfile(info, io.BytesIO(data))
+`, at(name), JSON.stringify(members)], process.env).then(good);
+    const unpack = (name) => run('python3', [path.join(EXTENSION, 'lib/untar.py'), at(name), at(`${name}.d`)], process.env);
+
+    await pack('good', [{ name: 'lists/InRelease', data: 'signed' }, { name: 'twin', type: '1', link: 'lists/InRelease' }, { name: 'null', type: '3' }]);
+    good(await unpack('good'));
+    for (const name of ['lists/InRelease', 'twin']) {
+        const { mtimeMs, nlink } = fs.statSync(at('good.d', name));
+        assert.deepStrictEqual([mtimeMs, nlink], [1e12, 1], name);
+    }
+    assert.ok(!fs.existsSync(at('good.d/null')));
+
+    await pack('outside', [{ name: '../escaped', data: 'x' }]);
+    await pack('through', [{ name: 'door', type: '2', link: '..' }, { name: 'door/escaped', data: 'x' }]);
+    for (const name of ['outside', 'through']) assert.notStrictEqual((await unpack(name)).code, 0, name);
+    assert.ok(!fs.existsSync(at('escaped')));
+});
+
 test('the PlatformIO extension finds the installed Core through the Python on PATH', async () => {
     const at = (...p) => path.join(TMP, 'pio-ide', ...p);
     const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode }); };

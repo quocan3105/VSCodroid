@@ -45,6 +45,10 @@ def main(archive, directory):
                 with open(path, "wb") as out:
                     shutil.copyfileobj(tar.extractfile(member), out, 1 << 20)
                 os.chmod(path, member.mode & 0o777 | 0o600)
+                # apt asks for a package list only if it is newer than this. With today's date on
+                # the image's old one it would be told that nothing changed, and look for
+                # files the archive has since replaced.
+                os.utime(path, (member.mtime, member.mtime))
     # Last, and never without the owner's own bits: a directory made read only first could not be filled.
     for path, mode in reversed(directories):
         os.chmod(path, mode & 0o777 | 0o700)
