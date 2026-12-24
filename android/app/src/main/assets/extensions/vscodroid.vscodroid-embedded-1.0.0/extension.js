@@ -247,7 +247,8 @@ async function newProject() {
     if (!name) return;
     const dir = path.join(parent, name);
     fs.cpSync(path.join(__dirname, 'templates', template.id), dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, '.gitignore'), '.pio/\nbuild/\n');
+    // The last two are clangd's: its index, and the commands that `compiledb` writes, with paths of this device.
+    fs.writeFileSync(path.join(dir, '.gitignore'), '.pio/\nbuild/\n.cache/\ncompile_commands.json\n');
     await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(dir));
 }
 

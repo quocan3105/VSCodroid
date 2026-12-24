@@ -24,9 +24,9 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'templates-'));
 const BUILD = 'cmake -S . -B build -G Ninja && cmake --build build';
 
 const TEMPLATES = {
-    'pio-stm32f407': { set: 'platformio', board: { probe: 'STM32F407VG' }, image: '.pio/build/stm32f407/firmware.bin', at: 0, steps: [['pio', 'run', '-t', 'upload']] },
-    'pio-esp32': { set: 'platformio', board: { serial: 'cp210x', board: 'esp32' }, image: '.pio/build/esp32/firmware.bin', at: 0x10000, steps: [['pio', 'run', '-t', 'upload']] },
-    'stm32f407-cmake': { set: 'stm32', board: { probe: 'STM32F407VG' }, image: 'build/firmware.bin', at: 0, steps: [['linux', 'run', '--', '/bin/sh', '-ec', BUILD], ['stm32', 'build/firmware.elf']] },
+    'pio-stm32f407': { set: 'platformio', board: { probe: 'STM32F407VG' }, image: '.pio/build/stm32f407/firmware.bin', at: 0, steps: [['pio', 'run', '-t', 'upload'], ['pio', 'run', '-t', 'compiledb']], commands: 'compile_commands.json' },
+    'pio-esp32': { set: 'platformio', board: { serial: 'cp210x', board: 'esp32' }, image: '.pio/build/esp32/firmware.bin', at: 0x10000, steps: [['pio', 'run', '-t', 'upload'], ['pio', 'run', '-t', 'compiledb']], commands: 'compile_commands.json' },
+    'stm32f407-cmake': { set: 'stm32', board: { probe: 'STM32F407VG' }, image: 'build/firmware.bin', at: 0, steps: [['linux', 'run', '--', '/bin/sh', '-ec', BUILD], ['stm32', 'build/firmware.elf']], commands: 'build/compile_commands.json' },
 };
 
 const env = {
@@ -49,8 +49,17 @@ function tool(args, cwd, more = {}) {
     console.log(`(${Math.round((Date.now() - started) / 1000)} s)`);
 }
 
+/** clangd runs outside, so that is where the C library's headers have to be, for every file. */
+function followable(file) {
+    for (const { file: source, arguments: words = [] } of JSON.parse(fs.readFileSync(file, 'utf8'))) {
+        const folders = words.filter((_, i) => words[i - 1] === '-isystem');
+        assert.ok(words.some((w) => w.startsWith('--target=')) && folders.some((f) => fs.existsSync(path.join(f, 'string.h'))),
+            `clangd would not find <string.h> for ${source}: ${words.join(' ')}`);
+    }
+}
+
 async function check(name) {
-    const { board, image, at, steps } = TEMPLATES[name];
+    const { board, image, at, steps, commands } = TEMPLATES[name];
     const dir = path.join(TMP, name);
     fs.cpSync(path.join(EXTENSION, 'templates', name), dir, { recursive: true });
     const socket = path.join(TMP, `${name}.sock`);
@@ -65,6 +74,7 @@ async function check(name) {
         const [{ violations }] = JSON.parse(await ask('report'));
         assert.deepStrictEqual(violations, [], 'the upload did something the chip would refuse');
         assert.ok(flashed.equals(built), `${name}: the flash does not hold what was built`);
+        followable(path.join(dir, commands));
         console.log(`ok   ${name}: ${built.length} bytes built, uploaded and read back`);
     } finally { simulator.kill('SIGKILL'); }
 }
