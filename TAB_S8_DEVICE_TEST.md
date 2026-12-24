@@ -41,9 +41,11 @@ Thứ tự ưu tiên khi thiếu thời gian:
 
 Khoảng mỗi giờ `git fetch` rồi `git merge origin/tab-s8` vào nhánh laptop để nhận bản sửa. Không đẩy thẳng lên `tab-s8`, không force push.
 
-## Lưu ý đã biết (0h40 ngày 25/12)
+## Lưu ý đã biết (0h55 ngày 25/12)
 
-- APK build được trên GitHub. Phép thử Kotlin chạy rất lâu (trên 25 phút) và chưa có kết quả.
+- Mọi phép thử Kotlin đạt trên GitHub (30 phút mỗi lần, chạy sau khi APK đã tải lên, nên không cần chờ chúng để lấy APK).
+- Cả ba mẫu biên dịch được trên máy arm64 của GitHub, nạp vào mạch giả lập và đọc lại khớp. Phần biên dịch chỉ vài giây; lần đầu mất 15 phút cho mỗi nền tảng vì kho PlatformIO tải chậm, có lúc báo 504 rồi tự thử lại. Đừng coi đó là treo.
+- Commit `e48c3b2d` của laptop đã được gộp vào `tab-s8`.
 - Trên Debian arm64 thật, cài trình biên dịch mất 68 giây. Trên máy tính bảng sẽ lâu hơn.
 - PlatformIO không có GCC 7 cho arm64, nên `lib/pio_arm64.py` đổi sang GCC 9.3. Lần build STM32 đầu tiên phải tải bản này và HAL của ST.
 - Android không cho chạy file trong bộ nhớ ứng dụng. Trình biên dịch chỉ chạy qua `droidflash linux run` (proot). Lỗi `Permission denied` khi chạy trực tiếp là bình thường.

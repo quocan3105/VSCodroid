@@ -7,6 +7,8 @@ name: Tab S8
 on:
   push:
     branches: [tab-s8, tab-s8-device]
+    # A commit of nothing but documents at the top is not worth forty minutes.
+    paths-ignore: ["*.md", "docs/**/*.md"]
   workflow_dispatch:
 
 concurrency:

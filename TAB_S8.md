@@ -56,18 +56,19 @@ Con số trên Tab S8 sẽ khác, và chưa tính WebView.
 
 ## Đã kiểm tra và chưa kiểm tra
 
-Đã chạy, không có mạch thật:
+Đã chạy trên GitHub (25/12):
 
-- 42 phép thử nạp và monitor trên mạch giả lập (`node scripts/test-embedded.js`). Lõi STM32 được giả lập nên đoạn nạp trong RAM chạy thật. Mạch giả lập được đối chiếu với pyOCD, esptool và stm32loader.
-- Trong VS Code 1.150: tạo dự án, Build, Upload, Monitor bằng nút; và Build, Upload bằng nút của extension PlatformIO 3.3.4 (tự build từ mã nguồn, bỏ phụ thuộc cpptools).
-- `pio run -t upload` với PlatformIO Core 6.2.0 và HAL của ST cho STM32F407. Kho gói PlatformIO bị chặn ở nơi thử nên các gói được ghép tay từ nguồn gốc.
-- Mẫu CMake chạy trên QEMU.
+- Build APK với Android SDK thật, và toàn bộ phép thử Kotlin của dự án.
+- Trên máy arm64: cài Debian, PlatformIO và Arm GCC như trên máy tính bảng (40 đến 68 giây), rồi biên dịch cả ba mẫu với gói từ kho PlatformIO, nạp vào mạch giả lập, đọc lại khớp từng byte (`node scripts/embedded/build-templates.js`).
+- 44 phép thử nạp và monitor trên mạch giả lập (`node scripts/test-embedded.js`). Lõi STM32 được giả lập nên đoạn nạp trong RAM chạy thật. Mạch giả lập được đối chiếu với pyOCD, esptool và stm32loader.
 
-Chưa thử:
+Đã chạy trong VS Code 1.150 trên máy x86-64: tạo dự án, Build, Upload, Monitor bằng nút; và Build, Upload bằng nút của extension PlatformIO 3.3.4 (tự build từ mã nguồn, bỏ phụ thuộc cpptools).
 
-- Bất cứ điều gì trên Tab S8 hay một máy Android thật, kể cả cổng USB.
-- Build APK và các phép thử Kotlin với Android SDK thật. Workflow **Tab S8** làm việc này.
-- Biên dịch mẫu ESP32 và tải gói từ kho PlatformIO. Workflow **Tab S8** cũng làm, trên máy arm64.
+Trên Tab S8 thật: xem `TAB_S8_DEVICE_REPORT.md` khi có.
+
+Chưa thử: nạp vào mạch thật qua cổng USB của máy tính bảng, và Claude Code sau khi đăng nhập.
+
+Lần build PlatformIO đầu tiên của mỗi nền tảng tải khoảng 1 GB và có thể mất 15 phút trở lên vì kho của họ chậm; các lần sau chỉ vài giây.
 
 ## Cho phiên làm việc sau
 
