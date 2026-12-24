@@ -572,6 +572,7 @@ jobs:
           node scripts/test-leave-curtain.js
           node scripts/test-full-screen.js
           node scripts/test-status-bar-scroll.js
+          node scripts/test-quick-pick-tap.js
           node scripts/test-keyboard-guard.js
           node scripts/test-caret-drag.js
           node scripts/test-serve-network.js

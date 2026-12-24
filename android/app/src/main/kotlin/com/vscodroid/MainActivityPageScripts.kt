@@ -74,6 +74,8 @@ internal fun MainActivity.injectBridgeToken() {
         // and the quick input's keys work while a word is composing
         injectComposingEnter()
         injectTerminalTypedCharacters()
+        // Lets a finger tick an entry of a list that takes several by its text
+        injectQuickPickTap()
         // Shows the page's background, not the dismantled workbench, from the moment the
         // page is told to leave until the next one paints
         injectLeaveCurtain()
@@ -2278,6 +2280,45 @@ internal fun MainActivity.injectComposingEnter() {
                 if (!target.dispatchEvent(enter)) e.preventDefault();
                 // The modifier interceptor cancels an unhandled chord's edit too.
                 if (ctrl || alt) e.preventDefault();
+            }, true);
+        })();
+        """.trimIndent(),
+        null
+    )
+}
+
+/**
+ * Lets a finger tick an entry of a quick pick that takes several by its text.
+ *
+ * In such a list a click anywhere on an entry's label ticks it: the workbench listens for
+ * `click` on the label and flips the checkbox itself, a 15px `div`. A finger makes no such
+ * click. The list is a target of the workbench's touch gestures, whose `touchend` is
+ * cancelled, so the browser sends none, and what the list does with the tap is move its
+ * focus. Measured on a Galaxy Tab S8 with "Embedded: Install Compilers": three taps on
+ * entries left "0 Selected", and only a tap on the box itself counted, which is on none
+ * of the entries' text and a third of the size a finger needs.
+ *
+ * So a tap that began on the label is given the click it is missing. Not when it began on
+ * the box, which is a gesture target of its own and has answered already, and not where the
+ * box is hidden, which is every pick that takes one entry: there the tap picks it. The same
+ * tap event is handed to each target the finger is in, the rows and then the list, so it is
+ * marked and answered once. `scripts/test-quick-pick-tap.js` runs it.
+ */
+internal fun MainActivity.injectQuickPickTap() {
+    webView?.evaluateJavascript(
+        """
+        (function() {
+            if (window.__vscodroidQuickPickTap) return;
+            window.__vscodroidQuickPickTap = true;
+            // Captured at the document: the event does not bubble.
+            document.addEventListener('-monaco-gesturetap', function(e) {
+                var origin = e.initialTarget;
+                if (e.__vscodroidTicked || !origin || !origin.closest) return;
+                var label = origin.closest('.quick-input-list .quick-input-list-label');
+                var box = label && label.querySelector('.monaco-checkbox');
+                if (!box || !box.offsetParent || box.contains(origin)) return;
+                e.__vscodroidTicked = true;
+                label.click();
             }, true);
         })();
         """.trimIndent(),
