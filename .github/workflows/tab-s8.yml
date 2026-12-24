@@ -27,6 +27,11 @@ jobs:
     env:
       NDK_VERSION: "27.2.12479018"
       GH_TOKEN: ${{ github.token }}
+      # Maven Central answers a runner's shared address with 429 for minutes at a time, and
+      # Gradle gives up after 3 tries in 3 seconds. These are 8 tries in 4 minutes.
+      GRADLE_OPTS: >-
+        -Dorg.gradle.internal.repository.max.tentatives=8
+        -Dorg.gradle.internal.repository.initial.backoff=2000
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
