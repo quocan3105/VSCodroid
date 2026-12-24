@@ -426,6 +426,7 @@ location. Clear Data wipes both.
 | --------------------------------- | ---------------- | ------------------------------------------------- |
 | WebView ↔ EditorGateway           | HTTP and WebSocket (127.0.0.1) | App-owned endpoint; connection token and origin checks still apply |
 | EditorGateway ↔ Server           | HTTP and WebSocket over a private filesystem socket | Raw bytes, with the original HTTP Host header preserved |
+| USB bridge ↔ `droidflash`         | A private socket in the app's own storage | Mode 0600, and a caller with another user id is refused. A device is opened only after Android has asked the user for it |
 | App ↔ Open VSX                    | HTTPS            | TLS 1.2+                                          |
 | App ↔ GitHub                      | HTTPS or SSH     | TLS 1.2+ or SSH                                   |
 | Extension host ↔ GitHub Copilot   | HTTPS            | Prompts and attached source, only when `toolchain_copilot` is installed and after a GitHub sign-in |

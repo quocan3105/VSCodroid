@@ -1557,6 +1557,9 @@ val requiredJniLibs = listOf(
     // did before, with nothing to say the helper is not there.
     "libmove-noreplace.so",
     "libnode.so",
+    // What runs the compilers for chips, and the piece of itself it starts each of them with.
+    "libproot.so",
+    "libproot-loader.so",
     "libpython.so",
     "libripgrep.so",
     "libscp.so",
@@ -1580,6 +1583,8 @@ val jniLibProducers = mapOf(
     "libmake.so" to "scripts/download-termux-tools.sh",
     "libmove-noreplace.so" to "scripts/build-move-noreplace.sh",
     "libnode.so" to "scripts/download-node.sh",
+    "libproot.so" to "scripts/download-proot.sh",
+    "libproot-loader.so" to "scripts/download-proot.sh",
     "libpython.so" to "scripts/download-python.sh",
     "libripgrep.so" to "scripts/fetch-vscode-oss.sh",
     "libscp.so" to "scripts/download-termux-tools.sh",

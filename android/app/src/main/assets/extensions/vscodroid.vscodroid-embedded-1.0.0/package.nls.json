@@ -1,0 +1,12 @@
+{
+  "displayName": "VSCodroid Embedded",
+  "description": "Build, flash and monitor STM32 and ESP32 chips over the device's USB port",
+  "category": "Embedded",
+  "command.build": "Build",
+  "command.upload": "Upload",
+  "command.monitor": "Serial Monitor",
+  "command.devices": "USB Devices",
+  "command.install": "Install Compilers",
+  "command.newProject": "New Project",
+  "command.linuxTerminal": "Linux Terminal"
+}

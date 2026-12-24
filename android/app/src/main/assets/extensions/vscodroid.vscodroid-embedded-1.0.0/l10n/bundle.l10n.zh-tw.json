@@ -1,0 +1,20 @@
+{
+  "PlatformIO, for ESP32, STM32 and others ({0} MB)": "PlatformIO,適用於 ESP32、STM32 等({0} MB)",
+  "Arm GCC and CMake, for STM32CubeMX projects ({0} MB)": "Arm GCC 與 CMake,適用於 STM32CubeMX 專案({0} MB)",
+  "What should be installed?": "要安裝什麼?",
+  "There is nothing to build here: no platformio.ini, CMakeLists.txt or Makefile.": "這裡沒有可建置的內容:沒有 platformio.ini、CMakeLists.txt 或 Makefile。",
+  "Install": "安裝",
+  "The compilers for this project are not installed yet.": "此專案的編譯器尚未安裝。",
+  "The build left no .elf file to upload.": "建置沒有產生可上傳的 .elf 檔案。",
+  "Nothing is plugged in. Use a USB cable that carries data, not only power.": "未連接任何裝置。請使用能傳輸資料的 USB 線,而非僅供電的線。",
+  "STM32F407 with PlatformIO and the HAL": "STM32F407,使用 PlatformIO 與 HAL",
+  "ESP32 with PlatformIO and Arduino": "ESP32,使用 PlatformIO 與 Arduino",
+  "STM32F407 with CMake and no library": "STM32F407,使用 CMake,不含程式庫",
+  "Name of the new project": "新專案的名稱",
+  "Use letters, digits, spaces, dots and dashes.": "請使用字母、數字、空格、點與連字號。",
+  "A folder with this name is already there.": "已有同名資料夾。",
+  "Build": "建置",
+  "Upload": "上傳",
+  "Serial monitor": "序列埠監視器",
+  "Which serial port?": "選擇哪個序列埠?"
+}

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The boards and adapters whose permission can be remembered; see
+  com.vscodroid.usb.UsbAttachActivity. Decimal, which is the only form the
+  attribute takes; the hexadecimal is what a datasheet prints.
+-->
+<resources>
+    <!-- STMicroelectronics 0483: ST-LINK/V2, V2-1, V3 family, and the DFU bootloader -->
+    <usb-device vendor-id="1155" product-id="14152" /> <!-- 3748 ST-LINK/V2 -->
+    <usb-device vendor-id="1155" product-id="14155" /> <!-- 374B ST-LINK/V2-1 -->
+    <usb-device vendor-id="1155" product-id="14162" /> <!-- 3752 ST-LINK/V2-1 without a disk -->
+    <usb-device vendor-id="1155" product-id="14157" /> <!-- 374D STLINK-V3 loader -->
+    <usb-device vendor-id="1155" product-id="14158" /> <!-- 374E STLINK-V3E -->
+    <usb-device vendor-id="1155" product-id="14159" /> <!-- 374F STLINK-V3S -->
+    <usb-device vendor-id="1155" product-id="14163" /> <!-- 3753 STLINK-V3 with two ports -->
+    <usb-device vendor-id="1155" product-id="14164" /> <!-- 3754 STLINK-V3 without a disk -->
+    <usb-device vendor-id="1155" product-id="57105" /> <!-- DF11 STM32 bootloader (DFU) -->
+    <usb-device vendor-id="1155" product-id="22336" /> <!-- 5740 STM32 virtual COM port -->
+    <!-- Silicon Labs CP210x -->
+    <usb-device vendor-id="4292" product-id="60000" /> <!-- EA60 -->
+    <usb-device vendor-id="4292" product-id="60016" /> <!-- EA70 -->
+    <usb-device vendor-id="4292" product-id="60017" /> <!-- EA71 -->
+    <!-- WCH CH340, CH341, CH343, CH9102 -->
+    <usb-device vendor-id="6790" />
+    <!-- FTDI -->
+    <usb-device vendor-id="1027" />
+    <!-- Espressif USB Serial/JTAG and USB OTG -->
+    <usb-device vendor-id="12346" />
+</resources>

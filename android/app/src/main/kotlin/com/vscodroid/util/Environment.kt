@@ -306,6 +306,8 @@ object Environment {
             // cmake-ts and ignore it.
             "ZEROMQ_PREBUILD" to "$filesDir/usr/lib/node-addons/zeromq",
             "VSCODROID_PORT" to port.toString(),
+            // Where a flashing tool reaches the USB port; see com.vscodroid.usb.UsbBridge.
+            "VSCODROID_USB_SOCKET" to getUsbSocketPath(context),
             "VSCODROID_VERSION" to getVersionName(context),
             // server.js pins the sign-in callback intent to it. packageName and
             // not a literal, because a debug build carries the `.debug` suffix.
@@ -585,6 +587,14 @@ object Environment {
      */
     fun getExecTablePath(context: Context): String =
         "${getUserDataDir(context)}/toolchain-exec.tsv"
+
+    /**
+     * The socket the USB bridge listens on, exported as `VSCODROID_USB_SOCKET`.
+     *
+     * Beside the editor's own run sockets, and short for the same reason: a socket
+     * address holds 108 bytes.
+     */
+    fun getUsbSocketPath(context: Context): String = "${context.filesDir}/usb.sock"
 
     /**
      * The directory of trampoline symlinks that puts toolchain commands on PATH.

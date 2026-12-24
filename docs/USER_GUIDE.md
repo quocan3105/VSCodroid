@@ -801,11 +801,12 @@ These extensions come bundled with VSCodroid:
 - **Tailwind CSS IntelliSense**: Tailwind autocomplete
 - **Python**: Python language support
 
-VSCodroid also ships five of its own, which do not appear in the marketplace:
+VSCodroid also ships six of its own, which do not appear in the marketplace:
 the Get Started walkthrough, the Android bridge (device folders, the device
 browser, SSH keys and storage), **Serve on Network**, the process monitor
-in the status bar, and the editor menu entries that add Select All beside Cut,
-Copy and Paste.
+in the status bar, the editor menu entries that add Select All beside Cut,
+Copy and Paste, and **Embedded**, which builds for STM32 and ESP32 chips and
+flashes them over USB (see [STM32 and ESP32 Boards](#stm32-and-esp32-boards)).
 
 VSCodroid opens on the editor's own dark theme, and it is not the only one installed. Nineteen
 colour themes ship with it: the Dark and Light defaults with their Modern and high-contrast
@@ -1437,6 +1438,49 @@ Newly built C/C++ packs make `tmpfile()` use `TMPDIR`, and `getpwuid()` use `HOM
 process limit (see [Android Phantom Process Limit](#android-phantom-process-limit)); `make -j2` is
 the sensible ceiling on a phone.
 
+### STM32 and ESP32 Boards
+
+VSCodroid builds firmware on the device and writes it to a board on the USB port. Plug the board
+in with a USB-C OTG adapter or a USB-C to USB-C cable that carries data, and let VSCodroid use it
+when Android asks.
+
+1. **Embedded: New Project** in the Command Palette, and pick a template: an STM32F407 or an ESP32
+   with PlatformIO, or an STM32F407 with CMake. A project from STM32CubeMX works as well: choose
+   **CMake** or **Makefile** as its toolchain, copy the folder to the device and open it.
+2. **Build** (the tools in the status bar). The first time, it offers to install the compilers.
+3. **Upload** (the lightning bolt) builds, writes, checks what was written and starts it. If the
+   serial monitor was open it is closed for that and opened again.
+4. **Serial monitor** (the prompt) shows what the board prints. Ctrl+C ends it.
+
+The compilers live in a small Debian of their own, because the ones that exist are made for Linux
+and Android will not start them. **Embedded: Install Compilers** offers two sets: PlatformIO
+(250 MB, and about 1 GB more for each platform it fetches at the first build) and Arm GCC with CMake
+for CubeMX projects (1.4 GB). They compile more slowly than on a computer. `droidflash linux remove`
+in a terminal deletes them.
+
+| Board | How it is flashed |
+|-------|-------------------|
+| STM32 F0, F1, F2, F3, F4, F7, C0, G0, G4 and L4 | An ST-LINK/V2, V2-1 or V3, on the board or beside it, over SWD |
+| An STM32 with no ST-LINK, and families not listed above | The chip's own USB (DFU) or a serial adapter on USART1, with BOOT0 held high at reset |
+| ESP32, S2, S3, C3, C6 and the others `esptool-js` knows | The board's own USB socket, through a CP210x, CH340, FTDI or built-in USB |
+
+The same tools are commands in the terminal: `droidflash` with no arguments lists what it can do,
+and `pio` is PlatformIO, with its upload and monitor going through the app. The **PlatformIO IDE**
+extension from the Extensions view uses that `pio` once the compilers are installed, and then shows
+its own buttons in place of the three above. ST's own STM32Cube extensions cannot
+run here: they come for PCs only and are not on Open VSX.
+
+- **Completion** comes from `clangd` (see [C and C++](#c-and-c)). The CMake template tells it the
+  flags at every build; in a PlatformIO project run `pio run -t compiledb` once, and again after
+  changing `platformio.ini`.
+- **Debugging** with breakpoints is not available, only building, flashing and the serial monitor.
+- **Two boards at once.** The buttons ask which port to monitor. Commands take `--device` with a part
+  of the name that `droidflash list` shows.
+- **Power.** The tablet feeds the board. One with motors, a display or a radio at full power wants a
+  supply of its own.
+- **Nothing found.** Most often it is a cable that only charges. After refusing the question about
+  USB, unplug the board and plug it in again to be asked anew.
+
 ### Codex
 
 The **Codex** toolchain installs `codex`, OpenAI's command line coding agent, as a command in the
@@ -1839,6 +1883,7 @@ How much memory VSCodroid uses depends mostly on what you open: each terminal an
 - Close browser tabs and other apps to free RAM.
 - Limit concurrent terminals to 1-2.
 - Language servers are the biggest memory consumers. Nothing sheds them automatically, because their extensions restart them; disable the extensions you are not using. **VSCodroid: Show Process Tree** marks the idle ones.
+- For JavaScript and TypeScript, VSCodroid runs one language server where VS Code runs three processes, which saves about 250 MB. In a large project the outline and folding wait until it has loaded, and types for packages that ship none are not fetched. To have either back, set `js/ts.tsserver.useSyntaxServer` to `auto` and `js/ts.tsserver.automaticTypeAcquisition.enabled` to `true`.
 
 ### os.cpus() Returns Empty
 

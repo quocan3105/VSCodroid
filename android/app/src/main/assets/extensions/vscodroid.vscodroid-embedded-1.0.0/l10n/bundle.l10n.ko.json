@@ -1,0 +1,20 @@
+{
+  "PlatformIO, for ESP32, STM32 and others ({0} MB)": "PlatformIO, ESP32와 STM32 등 ({0} MB)",
+  "Arm GCC and CMake, for STM32CubeMX projects ({0} MB)": "Arm GCC와 CMake, STM32CubeMX 프로젝트용 ({0} MB)",
+  "What should be installed?": "무엇을 설치할까요?",
+  "There is nothing to build here: no platformio.ini, CMakeLists.txt or Makefile.": "여기에는 빌드할 것이 없습니다. platformio.ini, CMakeLists.txt, Makefile이 없습니다.",
+  "Install": "설치",
+  "The compilers for this project are not installed yet.": "이 프로젝트의 컴파일러가 아직 설치되지 않았습니다.",
+  "The build left no .elf file to upload.": "빌드에서 업로드할 .elf 파일이 만들어지지 않았습니다.",
+  "Nothing is plugged in. Use a USB cable that carries data, not only power.": "연결된 장치가 없습니다. 충전 전용이 아닌 데이터용 USB 케이블을 사용하세요.",
+  "STM32F407 with PlatformIO and the HAL": "STM32F407, PlatformIO와 HAL",
+  "ESP32 with PlatformIO and Arduino": "ESP32, PlatformIO와 Arduino",
+  "STM32F407 with CMake and no library": "STM32F407, CMake만 사용하고 라이브러리 없음",
+  "Name of the new project": "새 프로젝트 이름",
+  "Use letters, digits, spaces, dots and dashes.": "문자, 숫자, 공백, 점, 대시를 사용하세요.",
+  "A folder with this name is already there.": "같은 이름의 폴더가 이미 있습니다.",
+  "Build": "빌드",
+  "Upload": "업로드",
+  "Serial monitor": "시리얼 모니터",
+  "Which serial port?": "어느 직렬 포트인가요?"
+}

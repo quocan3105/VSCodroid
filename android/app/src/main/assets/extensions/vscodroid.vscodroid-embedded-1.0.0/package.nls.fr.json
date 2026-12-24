@@ -1,0 +1,12 @@
+{
+  "displayName": "VSCodroid Embedded",
+  "description": "Compiler, flasher et surveiller des puces STM32 et ESP32 par le port USB de l'appareil",
+  "category": "Embarqué",
+  "command.build": "Compiler",
+  "command.upload": "Téléverser",
+  "command.monitor": "Moniteur série",
+  "command.devices": "Appareils USB",
+  "command.install": "Installer les compilateurs",
+  "command.newProject": "Nouveau projet",
+  "command.linuxTerminal": "Terminal Linux"
+}

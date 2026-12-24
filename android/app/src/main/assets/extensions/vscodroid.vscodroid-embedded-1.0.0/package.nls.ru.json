@@ -1,0 +1,12 @@
+{
+  "displayName": "VSCodroid Embedded",
+  "description": "Сборка, прошивка и мониторинг чипов STM32 и ESP32 через USB-порт устройства",
+  "category": "Встраиваемые",
+  "command.build": "Собрать",
+  "command.upload": "Загрузить",
+  "command.monitor": "Монитор порта",
+  "command.devices": "USB-устройства",
+  "command.install": "Установить компиляторы",
+  "command.newProject": "Новый проект",
+  "command.linuxTerminal": "Терминал Linux"
+}

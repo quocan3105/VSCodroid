@@ -1,0 +1,20 @@
+{
+  "PlatformIO, for ESP32, STM32 and others ({0} MB)": "PlatformIO, ESP32, STM32 ve diğerleri için ({0} MB)",
+  "Arm GCC and CMake, for STM32CubeMX projects ({0} MB)": "Arm GCC ve CMake, STM32CubeMX projeleri için ({0} MB)",
+  "What should be installed?": "Ne yüklensin?",
+  "There is nothing to build here: no platformio.ini, CMakeLists.txt or Makefile.": "Burada derlenecek bir şey yok: platformio.ini, CMakeLists.txt veya Makefile bulunamadı.",
+  "Install": "Yükle",
+  "The compilers for this project are not installed yet.": "Bu projenin derleyicileri henüz yüklenmedi.",
+  "The build left no .elf file to upload.": "Derleme yüklenecek bir .elf dosyası bırakmadı.",
+  "Nothing is plugged in. Use a USB cable that carries data, not only power.": "Hiçbir şey takılı değil. Yalnızca güç değil, veri de taşıyan bir USB kablosu kullanın.",
+  "STM32F407 with PlatformIO and the HAL": "PlatformIO ve HAL ile STM32F407",
+  "ESP32 with PlatformIO and Arduino": "PlatformIO ve Arduino ile ESP32",
+  "STM32F407 with CMake and no library": "CMake ile, kitaplıksız STM32F407",
+  "Name of the new project": "Yeni projenin adı",
+  "Use letters, digits, spaces, dots and dashes.": "Harf, rakam, boşluk, nokta ve tire kullanın.",
+  "A folder with this name is already there.": "Bu adda bir klasör zaten var.",
+  "Build": "Derle",
+  "Upload": "Yükle",
+  "Serial monitor": "Seri monitör",
+  "Which serial port?": "Hangi seri port?"
+}

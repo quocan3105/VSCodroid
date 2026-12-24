@@ -1,0 +1,74 @@
+{
+  "name": "vscodroid-embedded",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "version": "1.0.0",
+  "publisher": "vscodroid",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "workspaceContains:platformio.ini",
+    "workspaceContains:*.ioc",
+    "workspaceContains:*.ld"
+  ],
+  "main": "./extension.js",
+  "l10n": "./l10n",
+  "contributes": {
+    "commands": [
+      {
+        "command": "vscodroid.embedded.build",
+        "title": "%command.build%",
+        "category": "%category%"
+      },
+      {
+        "command": "vscodroid.embedded.upload",
+        "title": "%command.upload%",
+        "category": "%category%"
+      },
+      {
+        "command": "vscodroid.embedded.monitor",
+        "title": "%command.monitor%",
+        "category": "%category%"
+      },
+      {
+        "command": "vscodroid.embedded.devices",
+        "title": "%command.devices%",
+        "category": "%category%"
+      },
+      {
+        "command": "vscodroid.embedded.install",
+        "title": "%command.install%",
+        "category": "%category%"
+      },
+      {
+        "command": "vscodroid.embedded.newProject",
+        "title": "%command.newProject%",
+        "category": "%category%"
+      },
+      {
+        "command": "vscodroid.embedded.linuxTerminal",
+        "title": "%command.linuxTerminal%",
+        "category": "%category%"
+      }
+    ],
+    "configurationDefaults": {
+      "platformio-ide.useBuiltinPIOCore": false,
+      "platformio-ide.useBuiltinPython": false,
+      "platformio-ide.disablePIOHomeStartup": true,
+      "files.watcherExclude": {
+        "**/.pio/**": true
+      },
+      "search.exclude": {
+        "**/.pio": true
+      },
+      "clangd.arguments": [
+        "--pch-storage=disk",
+        "-j=2"
+      ]
+    }
+  }
+}

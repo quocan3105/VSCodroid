@@ -1,0 +1,20 @@
+{
+  "PlatformIO, for ESP32, STM32 and others ({0} MB)": "PlatformIO, per ESP32, STM32 e altri ({0} MB)",
+  "Arm GCC and CMake, for STM32CubeMX projects ({0} MB)": "Arm GCC e CMake, per progetti STM32CubeMX ({0} MB)",
+  "What should be installed?": "Che cosa installare?",
+  "There is nothing to build here: no platformio.ini, CMakeLists.txt or Makefile.": "Qui non c'è nulla da compilare: manca platformio.ini, CMakeLists.txt o Makefile.",
+  "Install": "Installa",
+  "The compilers for this project are not installed yet.": "I compilatori per questo progetto non sono ancora installati.",
+  "The build left no .elf file to upload.": "La compilazione non ha prodotto alcun file .elf da caricare.",
+  "Nothing is plugged in. Use a USB cable that carries data, not only power.": "Non è collegato nulla. Usa un cavo USB che trasporti dati, non solo corrente.",
+  "STM32F407 with PlatformIO and the HAL": "STM32F407 con PlatformIO e la HAL",
+  "ESP32 with PlatformIO and Arduino": "ESP32 con PlatformIO e Arduino",
+  "STM32F407 with CMake and no library": "STM32F407 con CMake e senza librerie",
+  "Name of the new project": "Nome del nuovo progetto",
+  "Use letters, digits, spaces, dots and dashes.": "Usa lettere, cifre, spazi, punti e trattini.",
+  "A folder with this name is already there.": "Esiste già una cartella con questo nome.",
+  "Build": "Compila",
+  "Upload": "Carica",
+  "Serial monitor": "Monitor seriale",
+  "Which serial port?": "Quale porta seriale?"
+}

@@ -1,0 +1,350 @@
+#!/usr/bin/env node
+'use strict';
+/**
+ * Flashes the simulated bench of scripts/embedded/simulator.py with the real tool.
+ *
+ *     node scripts/test-embedded.js [part of a test's name]
+ *
+ * Needs python3 with unicorn (pip install unicorn). Every case runs `droidflash` as a
+ * process of its own, as the app does, and then asks the bench what is in the flash.
+ */
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
+const readline = require('readline');
+
+const ROOT = path.join(__dirname, '..');
+const EXTENSIONS = path.join(ROOT, 'android/app/src/main/assets/extensions');
+const EXTENSION = path.join(EXTENSIONS, fs.readdirSync(EXTENSIONS).find((n) => n.startsWith('vscodroid.vscodroid-embedded-')));
+const CLI = path.join(EXTENSION, 'cli.js');
+const { fromHex, fromElf, loadFirmware } = require(path.join(EXTENSION, 'lib/firmware'));
+const { ftdiDivisor } = require(path.join(EXTENSION, 'lib/serial'));
+const { parseLayout } = require(path.join(EXTENSION, 'lib/dfu'));
+const { parse, leading, flashJob } = require(path.join(EXTENSION, 'lib/pio'));
+
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'droidflash-'));
+process.on('exit', () => fs.rmSync(TMP, { recursive: true, force: true }));
+const tests = [];
+const test = (name, run) => tests.push({ name, run });
+
+/** Bytes that look like a firmware: a vector table the chip will start, then noise. */
+function firmware(length, seed = 1) {
+    const data = Buffer.alloc(length);
+    let x = seed;
+    for (let i = 0; i < length; i++) { x = (Math.imul(x, 1103515245) + 12345) >>> 0; data[i] = x >>> 16; }
+    data.writeUInt32LE(0x20001000, 0);
+    data.writeUInt32LE(0x08000101, 4);
+    return data;
+}
+function file(name, data) { const p = path.join(TMP, name); fs.writeFileSync(p, data); return p; }
+
+function toHex(segments) {
+    const out = [];
+    const record = (type, address, data) => {
+        const b = Buffer.concat([Buffer.from([data.length, address >> 8 & 255, address & 255, type]), data]);
+        out.push(`:${b.toString('hex')}${(-b.reduce((a, c) => a + c, 0) & 255).toString(16).padStart(2, '0')}`.toUpperCase());
+    };
+    for (const { address, data } of segments) {
+        let high = -1;
+        for (let at = 0; at < data.length; at += 16) {
+            const a = address + at;
+            if (a >>> 16 !== high) { high = a >>> 16; record(4, 0, Buffer.from([high >> 8, high & 255])); }
+            record(0, a & 0xffff, data.subarray(at, at + 16));
+        }
+    }
+    record(1, 0, Buffer.alloc(0));
+    return `${out.join('\n')}\n`;
+}
+
+async function bench(devices, work) {
+    const socket = path.join(TMP, `s${Math.random().toString(36).slice(2, 8)}`);
+    const sim = spawn('python3', [path.join(__dirname, 'embedded/simulator.py'), socket, JSON.stringify(devices)], { stdio: ['pipe', 'pipe', 'inherit'] });
+    const lines = readline.createInterface({ input: sim.stdout })[Symbol.asyncIterator]();
+    const next = async () => { const { value, done } = await lines.next(); if (done) throw new Error('the simulator died'); return value; };
+    assert.strictEqual(await next(), 'ready');
+    const ask = async (question) => { sim.stdin.write(`${question}\n`); return next(); };
+    const env = { ...process.env, VSCODROID_USB_SOCKET: socket };
+    try {
+        await work({
+            socket,
+            env,
+            start: (args) => spawn(process.execPath, [CLI, ...args], { env, cwd: TMP }),
+            run: (...args) => run(process.execPath, [CLI, ...args], env),
+            report: async () => JSON.parse(await ask('report')),
+            read: async (device, at, length) => Buffer.from(await ask(`read ${device} ${at} ${length}`), 'hex'),
+        });
+    } finally { sim.kill('SIGKILL'); }
+}
+
+function run(command, args, env) {
+    return new Promise((resolve) => {
+        const child = spawn(command, args, { env, cwd: TMP });
+        let output = '';
+        child.stdout.on('data', (d) => { output += d; });
+        child.stderr.on('data', (d) => { output += d; });
+        child.on('close', (code) => resolve({ code, output }));
+    });
+}
+const good = (result) => { assert.strictEqual(result.code, 0, result.output); return result.output; };
+const bad = (result, pattern) => { assert.notStrictEqual(result.code, 0, result.output); assert.match(result.output, pattern); };
+
+// ------------------------------------------------------------------ SWD
+
+const chips = [
+    ['STM32F407VG', 90001, [0, 1, 2, 3, 4]],
+    ['STM32F401CC', 40000, [0, 1, 2]],
+    ['STM32F429ZI', 30000, [0, 1]],
+    ['STM32F103C8', 20001, Array.from({ length: 20 }, (_, i) => i)],
+    ['STM32F030F4', 15000, Array.from({ length: 15 }, (_, i) => i)],
+    ['STM32G071RB', 20003, Array.from({ length: 10 }, (_, i) => i)],
+    ['STM32G474RE', 30000, Array.from({ length: 15 }, (_, i) => i)],
+    ['STM32L432KC', 12345, Array.from({ length: 7 }, (_, i) => i)],
+];
+for (const [chip, length, sectors] of chips) {
+    test(`${chip} is flashed over an ST-LINK, verified and started`, () => bench([{ probe: chip }], async (b) => {
+        const data = firmware(length);
+        good(await b.run('stm32', file(`${chip}.bin`, data)));
+        const [r] = await b.report();
+        assert.deepStrictEqual(r.violations, []);
+        assert.deepStrictEqual(r.notes, []);
+        assert.deepStrictEqual(r.erased, sectors);
+        assert.ok((await b.read(0, 0, length)).equals(data));
+        assert.strictEqual(r.booted, true);
+        assert.strictEqual(r.locked, true);
+        assert.strictEqual(r.mode, 1, 'the probe was left in debug mode');
+    }));
+}
+
+test('the second bank of a 2M chip is reached', () => bench([{ probe: 'STM32F429ZI' }], async (b) => {
+    const data = firmware(140000);
+    good(await b.run('stm32', file('bank2.hex', toHex([{ address: 0x08100000, data }])), '--no-run'));
+    const [r] = await b.report();
+    assert.deepStrictEqual(r.violations, []);
+    assert.deepStrictEqual(r.erased, [12, 13, 14, 15, 16, 17]);
+    assert.ok((await b.read(0, 0x100000, data.length)).equals(data));
+}));
+
+test('the second bank of a G4 is reached', () => bench([{ probe: 'STM32G474RE' }], async (b) => {
+    const data = firmware(5000);
+    good(await b.run('stm32', file('g4.bin', data), '--address', '0x08040000', '--no-run'));
+    const [r] = await b.report();
+    assert.deepStrictEqual([r.violations, r.erased], [[], [128, 129, 130]]);
+    assert.ok((await b.read(0, 0x40000, data.length)).equals(data));
+}));
+
+test('a hex file with a gap and odd edges leaves what is between alone', () => bench([{ probe: 'STM32F407VG' }], async (b) => {
+    const one = firmware(1001);
+    const two = firmware(333, 7);
+    good(await b.run('stm32', file('two.hex', toHex([{ address: 0x08000000, data: one }, { address: 0x0800c002, data: two }]))));
+    const [r] = await b.report();
+    assert.deepStrictEqual([r.violations, r.notes, r.erased], [[], [], [0, 3]]);
+    assert.ok((await b.read(0, 0, 1001)).equals(one));
+    assert.ok((await b.read(0, 0xc002, 333)).equals(two));
+}));
+
+for (const [what, spec] of [
+    ['an ST-LINK/V2 clone', { pid: '3748', firmware: 17 }],
+    ['an STLINK-V3', { pid: '374e', firmware: 7 }],
+    ['a board at 2.4 V, where the flash takes half words', { volts: 2.4 }],
+    ['a probe that reads no voltage', { volts: 0 }],
+    ['a bus that is often busy', { waits: 7 }],
+    ['a firmware that sleeps, with RST wired', { asleep: true }],
+]) {
+    test(`an STM32F407 is flashed with ${what}`, () => bench([{ probe: 'STM32F407VG', ...spec }], async (b) => {
+        const data = firmware(20000);
+        good(await b.run('stm32', file('x.bin', data)));
+        const [r] = await b.report();
+        assert.deepStrictEqual([r.violations, r.notes], [[], []]);
+        assert.ok((await b.read(0, 0, data.length)).equals(data));
+        assert.strictEqual(r.booted, true);
+    }));
+}
+
+test('the whole chip is erased when asked, alone and before writing', () => bench([{ probe: 'STM32F103C8' }], async (b) => {
+    good(await b.run('erase', 'stm32'));
+    assert.ok((await b.read(0, 0, 4096)).every((x) => x === 0xff));
+    good(await b.run('stm32', file('e.bin', firmware(3000)), '--erase'));
+    assert.deepStrictEqual((await b.report())[0].erased, ['all', 'all']);
+}));
+
+test('what cannot work is refused with the reason, and nothing is erased', () => bench([{ probe: 'STM32F103C8' }], async (b) => {
+    bad(await b.run('stm32', file('big.bin', firmware(70000))), /outside the 64K flash of the STM32F103/);
+    bad(await b.run('stm32', path.join(TMP, 'none.bin')), /ENOENT/);
+    bad(await b.run('stm32', file('cut.hex', ':10000000')), /Line 1 of the hex file/);
+    bad(await b.run('esp32', '0x1000'), /needs its offset/);
+    bad(await b.run('monitor', '--device', 'nothing'), /No serial port matches/);
+    assert.deepStrictEqual((await b.report())[0].erased, []);
+}));
+
+test('a read protected chip says so', () => bench([{ probe: 'STM32F407VG', protected: true }], async (b) => {
+    bad(await b.run('stm32', file('p.bin', firmware(2000))), /memory access refused/);
+}));
+
+test('with no board, and with two, the tool says what to do', async () => {
+    await bench([], async (b) => {
+        assert.match(good(await b.run('list')), /Nothing is plugged in/);
+        bad(await b.run('stm32', file('n.bin', firmware(100))), /No ST-LINK is plugged in/);
+    });
+    await bench([{ probe: 'STM32F103C8' }, { probe: 'STM32F407VG' }], async (b) => {
+        bad(await b.run('stm32', file('n.bin', firmware(100))), /More than one ST-LINK[\s\S]*001\/002[\s\S]*001\/003/);
+        good(await b.run('stm32', file('n.bin', firmware(100)), '--device', '001/003'));
+        assert.deepStrictEqual((await b.report()).map((r) => r.programmed > 0), [false, true]);
+    });
+});
+
+// ------------------------------------------------------------------ the bootloaders in ROM
+
+test('an STM32 is flashed through its USB bootloader', () => bench([{ dfu: true }], async (b) => {
+    const data = firmware(70001);
+    good(await b.run('stm32', file('d.bin', data)));
+    const [r] = await b.report();
+    assert.deepStrictEqual(r.violations, []);
+    assert.strictEqual(r.started, 0x08000000);
+    assert.ok((await b.read(0, 0, data.length)).equals(data));
+}));
+
+for (const serial of ['cp210x', 'ch340', 'ftdi', 'cdc']) {
+    test(`an STM32 is flashed through its serial bootloader behind a ${serial}`, () => bench([{ serial, board: 'stm32' }], async (b) => {
+        const data = firmware(3001);
+        good(await b.run('stm32', file('u.bin', data), '--uart', '--baud', '115200'));
+        const [r] = await b.report();
+        assert.deepStrictEqual([r.violations, r.started], [[], 0x08000000]);
+        assert.ok((await b.read(0, 0, data.length)).equals(data));
+    }));
+}
+
+// ------------------------------------------------------------------ ESP32
+
+for (const [serial, baud] of [['cp210x', 921600], ['ch340', 921600], ['ch340', 460800], ['ftdi', 921600], ['cdc', 460800]]) {
+    test(`an ESP32 behind a ${serial} is flashed at ${baud} baud and restarted`, () => bench([{ serial, board: 'esp32' }], async (b) => {
+        const boot = firmware(20000, 3);
+        const app = firmware(150000, 4);
+        boot[0] = 0xe9;
+        const output = good(await b.run('esp32', '0x1000', file('boot.bin', boot), '0x10000', file('app.bin', app), '--baud', String(baud), '--chip', 'esp32'));
+        const [r] = await b.report();
+        assert.deepStrictEqual(r.violations, [], output);
+        assert.ok(r.fast, 'the baud rate was never raised');
+        assert.strictEqual(r.mode, 'app', 'the board was left in its bootloader');
+        assert.ok((await b.read(0, 0x1000, boot.length)).equals(boot));
+        assert.ok((await b.read(0, 0x10000, app.length)).equals(app));
+    }));
+}
+
+test('a firmware for another ESP32 is refused before anything is written', () => bench([{ serial: 'cp210x', board: 'esp32' }], async (b) => {
+    bad(await b.run('esp32', '0x0', file('s3.bin', firmware(5000)), '--chip', 'esp32s3'), /The board has an ESP32, the firmware is for an esp32s3/);
+    assert.ok((await b.read(0, 0, 5000)).every((x) => x === 0));
+}));
+
+// ------------------------------------------------------------------ the monitor
+
+for (const serial of ['cp210x', 'ch340', 'ftdi', 'cdc']) {
+    test(`the monitor reads and writes a board behind a ${serial}`, () => bench([{ serial, board: 'talker' }], async (b) => {
+        const child = b.start(['monitor']);
+        let output = '';
+        child.stdout.on('data', (d) => { output += d; });
+        child.stderr.on('data', (d) => { output += d; });
+        const until = async (pattern) => { for (let i = 0; i < 200 && !pattern.test(output); i++) await new Promise((r) => setTimeout(r, 25)); assert.match(output, pattern); };
+        await until(/tick \d+\r\ntick \d+\r\n/);
+        child.stdin.write('hello\n');
+        await until(/you said HELLO/);
+        const ended = new Promise((r) => { child.on('close', r); });
+        child.kill('SIGINT');
+        assert.strictEqual(await ended, 0, output);
+    }));
+}
+
+// ------------------------------------------------------------------ files and arguments
+
+test('a hex file reads back as it was, with every kind of address record', () => {
+    const data = firmware(70000);
+    assert.deepStrictEqual(fromHex(toHex([{ address: 0x0800fff0, data }])).map((s) => s.address), [0x0800fff0]);
+    assert.ok(fromHex(toHex([{ address: 0x0800fff0, data }]))[0].data.equals(data));
+    assert.strictEqual(fromHex(':020000021000EC\n:0100000055AA\n:00000001FF\n')[0].address, 0x10000);
+    assert.throws(() => fromHex(':0100000055AB\n:00000001FF\n'), /checksum/);
+    assert.throws(() => fromHex(':0100000055AA\n'), /cut short/);
+});
+
+test('an ELF file gives its load segments at their physical addresses', () => {
+    const b = Buffer.alloc(52 + 64 + 8);
+    b.writeUInt32BE(0x7f454c46, 0); b[4] = 1; b[5] = 1;
+    b.writeUInt32LE(52, 28); b.writeUInt16LE(32, 42); b.writeUInt16LE(2, 44);
+    [[1, 116, 0x08000000, 0x08000000, 4], [1, 120, 0x20000000, 0x08000004, 4]].forEach((h, i) => h.forEach((v, j) => b.writeUInt32LE(v, 52 + i * 32 + j * 4)));
+    b.write('codedata', 116);
+    assert.deepStrictEqual(fromElf(b).map((s) => [s.address, s.data.toString()]), [[0x08000000, 'code'], [0x08000004, 'data']]);
+    assert.deepStrictEqual(loadFirmware(file('a.elf', b)).map((s) => s.data.toString()), ['codedata']);
+    b[4] = 2;
+    assert.throws(() => fromElf(b), /32-bit/);
+});
+
+test('FTDI divisors are the ones of the Linux driver', () => {
+    // Worked out with ftdi_232bm_baud_base_to_divisor and ftdi_2232h_baud_base_to_divisor.
+    for (const [baud, divisor] of [[9600, 0x4138], [115200, 0x001a], [230400, 0x000d], [460800, 0x4006], [921600, 0x8003], [3000000, 0], [2000000, 1]]) {
+        assert.strictEqual(ftdiDivisor(baud, false), divisor, String(baud));
+    }
+    for (const [baud, divisor] of [[115200, 0x2c068], [921600, 0x2000d], [12000000, 0x20000]]) assert.strictEqual(ftdiDivisor(baud, true), divisor, `H ${baud}`);
+});
+
+test('the flash layout a bootloader names is read', () => {
+    const f4 = parseLayout('@Internal Flash  /0x08000000/04*016Kg,01*064Kg,07*128Kg');
+    assert.deepStrictEqual([f4.length, f4[4], f4[11]], [12, { address: 0x08010000, size: 65536 }, { address: 0x080e0000, size: 131072 }]);
+    assert.strictEqual(parseLayout('@Internal Flash   /0x08000000/128*0002Kg').length, 128);
+    assert.strictEqual(parseLayout('something else'), null);
+});
+
+test('pio arguments are understood the way PlatformIO does', () => {
+    assert.strictEqual(leading(['--caller', 'vscode', 'run']), 2);
+    assert.strictEqual(leading(['-c', 'vscode', '--no-ansi', 'run']), 3);
+    assert.deepStrictEqual(parse(['-t', 'upload', '--environment=x', '-v', 'word']), { options: [['-t', 'upload'], ['--environment', 'x'], ['-v']], words: ['word'] });
+    const esp = flashJob({ prog_path: '/p/firmware.elf', extra: { application_offset: '0x10000', flash_images: [{ offset: '0x1000', path: '/p/bootloader.bin' }] } }, { platform: 'espressif32', upload_speed: '921600' });
+    assert.deepStrictEqual(esp.files, [{ address: 0x1000, path: '/p/bootloader.bin' }, { address: 0x10000, path: '/p/firmware.bin' }]);
+    assert.strictEqual(esp.baud, 921600);
+    assert.strictEqual(flashJob({ prog_path: '/p/firmware.elf' }, { platform: 'ststm32', upload_protocol: 'dfu' }).how, 'dfu');
+    assert.throws(() => flashJob({ prog_path: '/p/firmware.elf' }, { platform: 'atmelavr' }), /not supported on Android/);
+});
+
+test('the PlatformIO extension finds the installed Core through the Python on PATH', async () => {
+    const at = (...p) => path.join(TMP, 'pio-ide', ...p);
+    const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode }); };
+    write(at('linux/debian/usr/bin/env'), '');
+    write(at('linux/debian/opt/platformio/lib/python3.13/site-packages/platformio-6.2.0.dist-info/METADATA'), '');
+    write(at('linux/state.json'), JSON.stringify({ sets: ['platformio'] }));
+    write(at('bin/proot'), '#!/bin/sh\n', 0o755);
+    write(at('bin/droidflash'), '#!/bin/sh\nfor a; do echo "$a"; done\n', 0o755);
+    write(at('bin/pio'), '#!/bin/sh\necho pio "$@"\n', 0o755);
+    const env = {
+        ...process.env, HOME: at('home'), PREFIX: at('usr'), PATH: `${at('bin')}:${process.env.PATH}`,
+        VSCODROID_LINUX_DIR: at('linux'), VSCODROID_PROOT: at('bin/proot'), PYTHONDONTWRITEBYTECODE: '1',
+    };
+    delete env.PYTHONNOUSERSITE;
+    const python = (...args) => run('python3', args, env);
+
+    good(await run(process.execPath, [CLI, 'pio', '--help'], env));
+    // What the extension runs, in its order: the version, a script on the Core's modules, a command.
+    assert.strictEqual(good(await python('-c', 'import platformio; print(platformio.__version__)')), '6.2.0\n');
+    const script = 'from platformio.public import ProjectConfig';
+    assert.deepStrictEqual(good(await python('-c', script, 'a b')).trim().split('\n'),
+        ['linux', 'run', '--', '/opt/platformio/bin/python', '-c', script, 'a b']);
+    assert.strictEqual(good(await python('-m', 'platformio', '-c', 'vscode', 'run')), 'pio -c vscode run\n');
+
+    // One the person installed there is theirs.
+    const [own] = fs.globSync(at('home/.local/lib/python3*/site-packages/platformio/__init__.py'));
+    fs.writeFileSync(own, '__version__ = "own"\n');
+    good(await run(process.execPath, [CLI, 'pio', '--help'], env));
+    assert.strictEqual(fs.readFileSync(own, 'utf8'), '__version__ = "own"\n');
+});
+
+(async () => {
+    const wanted = process.argv[2];
+    let failed = 0;
+    let ran = 0;
+    for (const { name, run: body } of tests) {
+        if (wanted && !name.includes(wanted)) continue;
+        ran++;
+        const began = Date.now();
+        try { await body(); console.log(`ok   ${name} (${Date.now() - began} ms)`); } catch (error) { failed++; console.log(`FAIL ${name}\n${error.stack}`); }
+    }
+    console.log(`${ran - failed} of ${ran} passed`);
+    process.exit(failed || !ran ? 1 : 0);
+})();

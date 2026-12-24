@@ -1,0 +1,12 @@
+{
+  "displayName": "VSCodroid Embedded",
+  "description": "Compile, grave e monitore chips STM32 e ESP32 pela porta USB do dispositivo",
+  "category": "Embarcado",
+  "command.build": "Compilar",
+  "command.upload": "Carregar",
+  "command.monitor": "Monitor serial",
+  "command.devices": "Dispositivos USB",
+  "command.install": "Instalar compiladores",
+  "command.newProject": "Novo projeto",
+  "command.linuxTerminal": "Terminal Linux"
+}

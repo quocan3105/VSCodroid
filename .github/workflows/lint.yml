@@ -462,6 +462,13 @@ jobs:
           node scripts/test-server-serve-file.js
           node scripts/test-worker-thread-patches.js
 
+      # Flashes simulated boards with the tool the app ships. The STM32's core is emulated,
+      # so the loader that goes into its RAM is executed and not only compared.
+      - name: Check the flashing tools on simulated boards
+        run: |
+          python3 -m pip install --break-system-packages --require-hashes -r scripts/embedded/requirements.txt
+          node scripts/test-embedded.js
+
       - name: Run lint
         working-directory: android
         run: ./gradlew lint

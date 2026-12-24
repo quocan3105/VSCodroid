@@ -1,0 +1,12 @@
+{
+  "displayName": "VSCodroid Embedded",
+  "description": "通过设备的 USB 端口构建、烧录和监视 STM32 与 ESP32 芯片",
+  "category": "嵌入式",
+  "command.build": "构建",
+  "command.upload": "上传",
+  "command.monitor": "串口监视器",
+  "command.devices": "USB 设备",
+  "command.install": "安装编译器",
+  "command.newProject": "新建项目",
+  "command.linuxTerminal": "Linux 终端"
+}

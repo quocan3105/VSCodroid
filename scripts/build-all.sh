@@ -58,6 +58,9 @@ step 8/11 "Downloading extensions..."
 
 step 9/11 "Downloading the musl loader..."
 "$SCRIPT_DIR/download-musl-loader.sh"
+# Beside the other package downloads, and after download-termux-tools.sh for the reason the
+# shims below are: one of its three files goes into assets/usr/lib.
+"$SCRIPT_DIR/download-proot.sh"
 
 step 10/11 "Building native addons, the compatibility shim and the exec interceptor..."
 "$SCRIPT_DIR/download-node.sh"

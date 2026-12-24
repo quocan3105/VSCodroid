@@ -1,0 +1,12 @@
+{
+  "displayName": "VSCodroid Embedded",
+  "description": "Compila, programma e monitora chip STM32 e ESP32 dalla porta USB del dispositivo",
+  "category": "Embedded",
+  "command.build": "Compila",
+  "command.upload": "Carica",
+  "command.monitor": "Monitor seriale",
+  "command.devices": "Dispositivi USB",
+  "command.install": "Installa i compilatori",
+  "command.newProject": "Nuovo progetto",
+  "command.linuxTerminal": "Terminale Linux"
+}

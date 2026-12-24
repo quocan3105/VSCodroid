@@ -15,6 +15,7 @@ import com.vscodroid.R
 import com.vscodroid.VSCodroidApp
 import com.vscodroid.MainActivity
 import com.vscodroid.setup.ToolchainManager
+import com.vscodroid.usb.UsbBridge
 import com.vscodroid.util.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +87,7 @@ class NodeService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     private lateinit var processManager: ProcessManager
+    private var usbBridge: UsbBridge? = null
     private var restartCount = 0
 
     /**
@@ -234,6 +236,7 @@ class NodeService : Service() {
         Logger.i(tag, "Service created")
         processManager = ProcessManager(this)
         setupProcessCallbacks()
+        usbBridge = UsbBridge(applicationContext).also { it.start() }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -350,6 +353,8 @@ class NodeService : Service() {
 
     override fun onDestroy() {
         Logger.i(tag, "Service destroying")
+        usbBridge?.close()
+        usbBridge = null
         val wasStopInFlight = stopInFlight
         destroyed = true
         isServiceRunning = false

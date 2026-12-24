@@ -1,0 +1,12 @@
+{
+  "displayName": "VSCodroid Embedded",
+  "description": "Budowanie, wgrywanie i monitorowanie układów STM32 i ESP32 przez port USB urządzenia",
+  "category": "Systemy wbudowane",
+  "command.build": "Zbuduj",
+  "command.upload": "Wgraj",
+  "command.monitor": "Monitor szeregowy",
+  "command.devices": "Urządzenia USB",
+  "command.install": "Zainstaluj kompilatory",
+  "command.newProject": "Nowy projekt",
+  "command.linuxTerminal": "Terminal Linuksa"
+}

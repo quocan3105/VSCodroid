@@ -489,6 +489,7 @@ internal class ToolchainDerivedFiles(private val manager: ToolchainManager) {
             "xdg-open",
             "xdg-open\t${Environment.getNodePath(manager.context)}\t${manager.filesDir}/server/xdg-open.js",
         )
+        addEmbeddedRows(rows)
         addNpmRows(rows)
         addCodexRows(rows, installed, stateKnown = readable != null)
         val setAside = addGitHelperRows(rows, GIT_EXTENSION_DIST, GIT_HELPER_SCRIPTS) +
@@ -578,6 +579,25 @@ internal class ToolchainDerivedFiles(private val manager: ToolchainManager) {
 
     private fun fitsTableRow(args: List<String>): Boolean =
         args.size <= ToolchainManager.MAX_ROW_ARGS && args.all(::isSafeExecField)
+
+    /**
+     * `droidflash`, and `pio` and `platformio`, which are the same tool standing in for PlatformIO's:
+     * its extension starts `platformio` by name, and that is how its buttons come to reach the USB
+     * port. They live in our own bundled extension, so there are no rows before it is unpacked.
+     */
+    private fun addEmbeddedRows(rows: LinkedHashMap<String, String>) {
+        val cli = File(Environment.getExtensionsDir(manager.context))
+            .listFiles { file -> file.name.startsWith("vscodroid.vscodroid-embedded-") }
+            ?.map { File(it, "cli.js") }
+            ?.filter { it.isFile }
+            ?.maxByOrNull { it.lastModified() }
+            ?.absolutePath
+            ?.takeIf(::isSafeExecField)
+            ?: return
+        val node = Environment.getNodePath(manager.context)
+        rows.putIfAbsent("droidflash", "droidflash\t$node\t$cli")
+        for (command in listOf("pio", "platformio")) rows.putIfAbsent(command, "$command\t$node\t$cli\tpio")
+    }
 
     /**
      * Gives `npm` and `npx` rows, so a program that starts either by name finds it.

@@ -19,6 +19,8 @@ Versions are deliberately not listed unless pinned in this repository: most comp
 | ripgrep | MIT / Unlicense (dual) | Bundled by the Code - OSS build (`@vscode/ripgrep-universal`), https://github.com/BurntSushi/ripgrep |
 | tmux | ISC | Termux build, https://github.com/tmux/tmux |
 | GNU Findutils (`xargs` only) | GPL v3 | Termux build, https://www.gnu.org/software/findutils/ |
+| PRoot | GPL v2 | Termux build, https://github.com/termux/proot; runs the compilers for chips |
+| esptool-js | Apache-2.0 | https://github.com/espressif/esptool-js, flashes ESP32 chips; inside `vscodroid-embedded`, with pako (MIT and Zlib) and Espressif's flasher stubs (Apache-2.0 or MIT) bundled in it |
 | GNU Make | GPL v3 | Termux build, https://www.gnu.org/software/make |
 | OpenSSH | BSD | Termux build, https://www.openssh.com |
 | node-pty | MIT | https://github.com/microsoft/node-pty, native addon rebuilt for Android/Bionic |
@@ -119,10 +121,12 @@ verbatim; `docs/LEGAL_NOTICES.md` records which text covers which component.
 | OpenSSH | BSD | bundled tool in its own right |
 | OpenSSL | Apache-2.0 | Git, Node.js, OpenSSH, OpenSSL, Python, ldns, libcrypt, libcurl, libssh2, ngtcp2 |
 | PCRE2 | BSD-3-Clause | Git |
+| PRoot | GPL-2.0 | bundled tool in its own right |
 | Python | PSF-2.0 | Python |
 | readline | GPL-3.0 | Bash, Python |
 | ripgrep | MIT | bundled tool in its own right |
 | SQLite | Public Domain | Node.js, Python |
+| talloc | LGPL-3.0 | PRoot |
 | termux-exec | Apache-2.0, MIT, BSD-3-Clause, GPL-2.0-only WITH Classpath-exception-2.0 | preloaded into every terminal; built here from upstream source, https://github.com/termux/termux-exec-package |
 | tmux | ISC | bundled tool in its own right |
 | utf8proc | MIT | tmux |

@@ -487,6 +487,33 @@ class ToolchainExecTableTest {
     }
 
     /**
+     * `pio` is what the PlatformIO extension and a person both type, and neither goes
+     * through a shell function that could find the extension's own directory.
+     */
+    @Test
+    fun `the embedded extension's commands run its newest copy through Node`() {
+        stateFile.writeText("[]")
+        val extensions = File(com.vscodroid.util.Environment.getExtensionsDir(context))
+        val clis = listOf("1.0.0" to 1_000L, "1.1.0" to 2_000_000L).map { (version, modified) ->
+            File(extensions, "vscodroid.vscodroid-embedded-$version/cli.js").apply {
+                parentFile?.mkdirs()
+                writeText("")
+                setLastModified(modified)
+            }
+        }
+
+        regenerate()
+
+        val rows = toolchainLines().associate { line -> line.split("\t").let { it[0] to it.drop(1) } }
+        assertEquals(setOf("droidflash", "pio", "platformio"), rows.keys, execTable.readText())
+        for ((command, row) in rows) {
+            assertTrue(row[0].endsWith("/libnode.so"), "$command is not run by the bundled Node: $row")
+            assertEquals(clis.last().absolutePath, row[1])
+            assertEquals(if (command == "droidflash") 2 else 3, row.size, "$command: $row")
+        }
+    }
+
+    /**
      * The other end of that path, which lives in another file.
      *
      * `xdg-open.js` is not a bootstrap script: nothing requires it, and the only

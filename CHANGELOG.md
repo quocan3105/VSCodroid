@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- STM32 and ESP32 boards on the USB port can be flashed and monitored: `droidflash` in the terminal, and Build, Upload and Serial monitor buttons in a project for a chip. ST-LINK (SWD), the STM32 USB and serial bootloaders, and CP210x, CH340, FTDI and built-in USB serial ports are supported.
+- **Embedded: Install Compilers** installs PlatformIO, or Arm GCC with CMake for STM32CubeMX projects, in a small Debian that runs without root.
+
+### Changed
+
+- JavaScript and TypeScript use one language server process where there were three, about 250 MB less. `js/ts.tsserver.useSyntaxServer` and `js/ts.tsserver.automaticTypeAcquisition.enabled` bring the others back.
+- The TypeScript server's heap is capped at 1536 MB on devices with 4 to 12 GB of RAM unless configured by the user.
+- The editor server's processes keep a smaller young generation, so memory a burst of work took is not held afterwards.
+
 ## [1.14.2] - 2026-12-20
 
 ### Added

@@ -1,0 +1,12 @@
+{
+  "displayName": "VSCodroid Embedded",
+  "description": "デバイスの USB ポートで STM32 と ESP32 のビルド、書き込み、モニターを行います",
+  "category": "組み込み",
+  "command.build": "ビルド",
+  "command.upload": "書き込み",
+  "command.monitor": "シリアル モニター",
+  "command.devices": "USB デバイス",
+  "command.install": "コンパイラをインストール",
+  "command.newProject": "新しいプロジェクト",
+  "command.linuxTerminal": "Linux ターミナル"
+}

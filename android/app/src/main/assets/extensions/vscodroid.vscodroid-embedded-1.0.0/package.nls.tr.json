@@ -1,0 +1,12 @@
+{
+  "displayName": "VSCodroid Embedded",
+  "description": "STM32 ve ESP32 yongalarını cihazın USB bağlantı noktasından derleyin, yükleyin ve izleyin",
+  "category": "Gömülü",
+  "command.build": "Derle",
+  "command.upload": "Yükle",
+  "command.monitor": "Seri Monitör",
+  "command.devices": "USB Aygıtları",
+  "command.install": "Derleyicileri Yükle",
+  "command.newProject": "Yeni Proje",
+  "command.linuxTerminal": "Linux Terminali"
+}

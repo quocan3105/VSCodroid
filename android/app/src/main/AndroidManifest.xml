@@ -39,6 +39,12 @@
         <package android:name="com.termux" />
     </queries>
 
+    <!-- Flashing a chip needs a USB port that can be a host. Not required: the editor
+         is the same without one. -->
+    <uses-feature
+        android:name="android.hardware.usb.host"
+        android:required="false" />
+
     <!-- largeHeap raises the ART heap CAP for this process and nothing else:
          it does not reserve memory and no Kotlin here reads it. On an API 33
          arm64 device with 4 GB of RAM the cap moves from
@@ -233,6 +239,23 @@
         <receiver
             android:name=".termux.TermuxResultReceiver"
             android:exported="false" />
+
+        <!-- Exported because the system starts it, and with nothing to gain by it: it
+             finishes at once and reads nothing from the intent. -->
+        <activity
+            android:name=".usb.UsbAttachActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/usb_programmers" />
+        </activity>
 
         <!-- Node.js server service: runs the Code - OSS server locally -->
         <service

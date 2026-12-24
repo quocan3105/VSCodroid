@@ -1,0 +1,12 @@
+{
+  "displayName": "VSCodroid Embedded",
+  "description": "Sestavení, nahrání a sledování čipů STM32 a ESP32 přes port USB zařízení",
+  "category": "Vestavěné systémy",
+  "command.build": "Sestavit",
+  "command.upload": "Nahrát",
+  "command.monitor": "Sériový monitor",
+  "command.devices": "Zařízení USB",
+  "command.install": "Nainstalovat překladače",
+  "command.newProject": "Nový projekt",
+  "command.linuxTerminal": "Terminál Linuxu"
+}

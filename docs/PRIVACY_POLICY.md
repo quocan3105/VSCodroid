@@ -1,13 +1,13 @@
 # VSCodroid Privacy Policy
 
 **Effective Date: February 13, 2026**
-**Last Updated: December 17, 2026**
+**Last Updated: December 24, 2026**
 
 ## Summary
 
 VSCodroid is a code editor that runs entirely on your Android device. **We** do not collect, transmit, or store any personal data, and there is no server of ours for anything to reach. Your code and files stay on your device unless you send them somewhere yourself, for example by pushing to a Git remote.
 
-Three exceptions to "nothing leaves the device", all under your control and none involving us. Android's own backup service copies your editor settings to your Google account if you have backup switched on (see **Android Backup** below). Anything you ask the app to fetch (an extension, a toolchain, an `npm install`) is a request you initiated, alongside several online lookups the editor performs on its own: it checks Open VSX for newer versions of your installed extensions and installs them, when you open a Python file without Black Formatter installed it looks that extension up on Open VSX so it can suggest it, and its built-in language features fetch JSON schemas, `npm` package metadata, and TypeScript type definitions when you work with files that use them (see **Network Access**).
+Three exceptions to "nothing leaves the device", all under your control and none involving us. Android's own backup service copies your editor settings to your Google account if you have backup switched on (see **Android Backup** below). Anything you ask the app to fetch (an extension, a toolchain, an `npm install`) is a request you initiated, alongside several online lookups the editor performs on its own: it checks Open VSX for newer versions of your installed extensions and installs them, when you open a Python file without Black Formatter installed it looks that extension up on Open VSX so it can suggest it, and its built-in language features fetch JSON schemas, and `npm` package metadata when you work with files that use them (see **Network Access**).
 
 The third is different in kind and worth reading before you install either of the optional AI toolchains: **GitHub Copilot Chat** and **Codex** are not part of the base app, and neither is offered in the first-run picker. If you choose to install **GitHub Copilot Chat** on the Toolchains screen and sign in to GitHub, what you ask it and the code it attaches as context go to GitHub (see **GitHub Copilot Chat** below). If you install the optional **Codex** toolchain and sign in to OpenAI or give it an API key, what you ask it goes to OpenAI on the same terms (see **Codex** below). Both can be removed on the Toolchains screen at any time.
 
@@ -75,9 +75,15 @@ Several of the editor's built-in language extensions fetch public metadata over 
 
 - **JSON schemas**: When you open a JSON file (such as `package.json` or `tsconfig.json`) or a file declaring a `$schema` URL, the built-in JSON language server fetches the schema from the domain the editor or the file names (by default `json.schemastore.org` and the other hosts listed under `json.schemaDownload.trustedDomains`). What goes out is the schema URL, not the contents of your JSON file. You can turn this off with `json.schemaDownload.enable`.
 - **`package.json` package metadata**: When you edit `package.json`, the built-in `npm` extension queries `registry.npmjs.org` for package names, descriptions, and latest versions to power completions and hover text, and when you hover a dependency inside a folder that contains `package.json`, it runs `npm view` against the configured `npm` registry (`registry.npmjs.org` by default) for the package under the cursor. What goes out is the dependency name or prefix being completed or inspected. Set `npm.fetchOnlinePackageInfo` to `false` and disable the built-in `npm` extension from the Extensions view if you want to stop both lookups.
-- **TypeScript automatic type acquisition**: When you open a JavaScript or TypeScript project, the TypeScript language server can install missing `@types/*` packages from `registry.npmjs.org` into the editor's local cache so completions work for third-party libraries. What goes out is the package names imported or listed in your project. You can turn this off with `js/ts.tsserver.automaticTypeAcquisition.enabled` (set to `false`) or `typescript.disableAutomaticTypeAcquisition` (set to `true`).
+- **TypeScript automatic type acquisition**: This is off. If you turn it on by setting `js/ts.tsserver.automaticTypeAcquisition.enabled` to `true`, the TypeScript language server can, when you open a JavaScript or TypeScript project, install missing `@types/*` packages from `registry.npmjs.org` into the editor's local cache so completions work for third-party libraries. What goes out is the package names imported or listed in your project.
 
 You can set these on either the **Remote** or **User** tab in Settings (settings on the **Remote** tab are included in Android Backup; see **Android Backup** below).
+
+### Compilers for STM32 and ESP32 Boards (User-Initiated)
+
+When you install the compilers for chips (**Embedded: Install Compilers**), the app downloads a Debian system image from GitHub, packages from `deb.debian.org`, and PlatformIO from `pypi.org`. When you then build a PlatformIO project, PlatformIO downloads the platforms and libraries the project names from its own registry and mirrors (`platformio.org` and the hosts it names). PlatformIO's own usage reports are switched off by the app.
+
+A board on the USB port is used only by this device: what is read from it goes to the terminal and nowhere else.
 
 ### Signing In to a Service From the Editor (User-Initiated)
 
