@@ -8,7 +8,7 @@ Nhánh `tab-s8`, dựa trên VSCodroid 1.14.2 (commit `102db0ad`, giấy phép M
 2. Giải nén, mở `app-debug.apk`, cho phép cài từ nguồn này.
 3. Ứng dụng tên gói là `com.vscodroid.debug`, nên nằm cạnh bản trên Google Play, không đè lên. Hai bản không dùng chung dự án.
 
-Các lần build sau ký cùng một khóa nên cài đè được. Khóa nằm trong bộ nhớ đệm của Actions và GitHub xóa nó sau 7 ngày không dùng; khi đó phải gỡ bản cũ, vì vậy nhớ đẩy dự án lên Git trước.
+Các lần build sau của cùng một nhánh ký cùng một khóa nên cài đè được. GitHub giữ khóa riêng cho từng nhánh: APK của nhánh `tab-s8-device` không cài đè được lên bản của nhánh `tab-s8`, và ngược lại. Khóa nằm trong bộ nhớ đệm của Actions và GitHub xóa nó sau 7 ngày không dùng; khi đó phải gỡ bản cũ, vì vậy nhớ đẩy dự án lên Git trước.
 
 ## Claude Code với Opus 5.6
 
@@ -30,7 +30,7 @@ Cắm mạch vào cổng USB-C (cáp có truyền dữ liệu hoặc đầu OTG)
 | STM32 không có ST-LINK | USB DFU hoặc UART, giữ BOOT0 mức cao khi reset |
 | ESP32, S2, S3, C3, C6 | Cổng USB của mạch: CP210x, CH340, FTDI hoặc USB có sẵn |
 
-**PlatformIO:** cài extension PlatformIO IDE từ mục Extensions sau khi đã cài trình biên dịch. Các nút Build, Upload, Monitor của nó đi qua ứng dụng.
+**PlatformIO IDE:** chạy **Embedded: Install Compilers** rồi chọn PlatformIO IDE. Extension chính thức không có trong mục Extensions (Open VSX); những bản tìm thấy ở đó do người khác đóng gói lại. Ứng dụng tải bản 3.3.4 từ trang GitHub của PlatformIO. Các nút Build, Upload, Monitor của nó đi qua ứng dụng.
 
 **STM32CubeMX:** tạo dự án trên máy tính, chọn Toolchain là **CMake** hoặc **Makefile**, chép thư mục sang máy tính bảng rồi mở. Các extension STM32Cube của ST không chạy được trên Android: ST chỉ phát hành cho máy tính và không đưa lên Open VSX.
 
