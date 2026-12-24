@@ -25,7 +25,7 @@ USR_DIR="$ROOT_DIR/android/app/src/main/assets/usr"
 WORK_DIR="$ROOT_DIR/toolchains/termux-packages"
 . "$SCRIPT_DIR/lib/termux-packages.sh"
 
-PACKAGES=(proot libtalloc termux-licenses)
+PACKAGES=(proot libtalloc libandroid-shmem termux-licenses)
 
 echo "=== proot ==="
 mkdir -p "$WORK_DIR" "$JNILIBS_DIR" "$USR_DIR/lib"
@@ -47,6 +47,10 @@ soname="$(read_soname "$(find "$TALLOC" -name 'libtalloc.so.*' -type f | head -1
 cp -L "$TALLOC/$soname" "$USR_DIR/lib/$soname"
 chmod 644 "$USR_DIR/lib/$soname"
 
+# The Java toolchain brings this one too. Removing Java leaves it, because the uninstaller
+# keeps every library the app itself ships.
+install -m 644 "$WORK_DIR/extracted/libandroid-shmem/$PREFIX/lib/libandroid-shmem.so" "$USR_DIR/lib/"
+
 termux_copy_notices "$USR_DIR" "${PACKAGES[@]}"
 
 echo ""
@@ -54,6 +58,7 @@ echo "=== Verify ==="
 python3 "$SCRIPT_DIR/verify-android-elf.py" "$JNILIBS_DIR/libproot.so" --lib-dir "$USR_DIR/lib"
 python3 "$SCRIPT_DIR/verify-android-elf.py" "$JNILIBS_DIR/libproot-loader.so" --lib-dir "$USR_DIR/lib"
 python3 "$SCRIPT_DIR/verify-android-elf.py" "$USR_DIR/lib/$soname" --lib-dir "$USR_DIR/lib"
+python3 "$SCRIPT_DIR/verify-android-elf.py" "$USR_DIR/lib/libandroid-shmem.so" --lib-dir "$USR_DIR/lib"
 
 # The two names lib/linux.js looks for. Said here, so a rename on one side stops the build.
 for name in libproot.so libproot-loader.so; do

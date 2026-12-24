@@ -99,6 +99,10 @@ jobs:
         working-directory: android
         run: ./gradlew testDebugUnitTest
 
+      - name: Verify every bundled library is credited
+        if: ${{ !cancelled() }}
+        run: python3 scripts/check-library-attribution.py
+
       - name: Upload unit test results
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -123,11 +127,21 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Install proot and the simulator
+      # Termux's, as on the tablet. Ubuntu's own 5.1.0 dies of a segmentation fault here on
+      # the first program it starts. The second loader is for 32-bit programs, and this gcc
+      # cannot build one.
+      - name: Build proot and install the simulator
         timeout-minutes: 8
+        env:
+          PROOT_COMMIT: 313522956f1b189a231ae26e06b345c323eb8f44 # v5.1.107.105
         run: |
           sudo timeout 240 apt-get update
-          sudo apt-get install -y --no-install-recommends proot
+          sudo apt-get install -y --no-install-recommends libtalloc-dev
+          git init -q "$RUNNER_TEMP/proot"
+          git -C "$RUNNER_TEMP/proot" fetch -q --depth 1 https://github.com/termux/proot "$PROOT_COMMIT"
+          git -C "$RUNNER_TEMP/proot" checkout -q FETCH_HEAD
+          make -C "$RUNNER_TEMP/proot/src" HAS_LOADER_32BIT= proot
+          echo "VSCODROID_PROOT=$RUNNER_TEMP/proot/src/proot" >> "$GITHUB_ENV"
           python3 -m pip install --break-system-packages --require-hashes -r scripts/embedded/requirements.txt
 
       - name: Flash simulated boards
