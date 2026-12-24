@@ -23,7 +23,7 @@ Thử đêm 25/12/2026 trên Galaxy Tab S8 (SM-X700, Android 16, 8 GB RAM) cắm
 | Việc | Kết quả |
 |------|---------|
 | Cài đặt lần đầu | 9,1 giây, không cần thao tác gì |
-| Mở lại ứng dụng tới khi dùng được | 5,7 giây |
+| Mở lại ứng dụng tới khi dùng được | 5,6 giây |
 | Cài đè APK mới của `tab-s8` | 9 giây, dự án giữ nguyên từng byte |
 | Terminal | bash, Node 24.24.0, Python 3.14.11, git 2.98.0 |
 | `droidflash list` khi chưa cắm mạch | "Nothing is plugged in." |
@@ -45,6 +45,8 @@ Thử đêm 25/12/2026 trên Galaxy Tab S8 (SM-X700, Android 16, 8 GB RAM) cắm
 | STM32 Arduino, có SSD1306 và ArduinoJson | 5 phút 23 giây, gồm cả tải | 40 giây (trước khi sửa: 47) | chưa đo riêng | 39.748 byte |
 | Kiểu CubeMX, CMake và HAL (tôi tự dựng) | 10 đến 13 giây | 10 giây | chưa đo riêng | chưa ghi |
 | Kiểu CubeMX, Makefile và HAL (tôi tự dựng) | 14 giây | 11 giây | chưa đo riêng | 7.296 byte |
+
+Sửa một dòng rồi build lại: ESP32 8 giây, STM32F407 (PlatformIO) 6 đến 7 giây.
 
 Hai dự án kiểu CubeMX do tôi tự dựng theo cấu trúc của CubeMX, không phải dự án xuất từ CubeMX thật.
 
@@ -98,7 +100,7 @@ Bản `3eace5f5` được đo khi `clangd` đang đọc dự án (117 MB) và c�
 ## Điều hỏng và đã sửa
 
 | Thấy gì | Cách sửa | Commit |
-|------------------|----------|--------|
+|---------|----------|--------|
 | Mọi lệnh `droidflash linux` dừng với `liblog.so: cannot open shared object file` | chương trình trong Debian không còn nhận thư viện của ứng dụng | `e48c3b2d` |
 | `npm`, `npx`, `git submodule` dừng với `unable to open file "/system/bin/sh"` | chạy thẳng chương trình của hệ thống | `a771ba38` |
 | Mỗi lần build hiện cảnh báo đỏ "Too many phantom processes" | im lặng khi Android đã tắt giới hạn | `03cec52e` |
@@ -126,13 +128,14 @@ Về bản tăng tốc ESP32: 556 tệp đối tượng của năm dự án đư
 ## Điều còn vướng
 
 - **Build khi ứng dụng bị che:** STM32 mất 53 đến 55 giây thay vì 14. Android dồn ứng dụng vào bốn nhân chậm; ứng dụng không đổi được điều này. Chia đôi màn hình thì không bị.
-- **Ctrl+Space** không mở gợi ý: Android giữ phím này. Dùng **Ctrl+I**.
+- **Ctrl+Space** không mở gợi ý: chỉ phím Ctrl tới được ứng dụng, có lẽ Android giữ phím còn lại. Dùng **Ctrl+I**. Tôi gửi phím qua adb, chưa thử bằng tay trên bàn phím.
+- Có một lần phím Esc gửi qua adb không tới ứng dụng. Thử lại ba lần thì đều được, nên tôi chưa rõ nguyên nhân.
 - **Khóa ký:** APK của nhánh `tab-s8-device` không cài đè được lên bản đang có. Chỉ dùng APK của nhánh `tab-s8`.
 - PlatformIO IDE thỉnh thoảng hiện lời mời chấm điểm. Tôi để nguyên.
 
 ## Chưa thử
 
-- Nạp code, Serial monitor và gỡ lỗi với mạch thật.
+- Nạp code và Serial monitor với mạch thật.
 - Claude Code sau khi đăng nhập.
 - Bàn phím ảo, xoay máy thật, tắt màn hình khi đang build.
 - Dự án trên bộ nhớ dùng chung hoặc thẻ nhớ.
@@ -140,16 +143,18 @@ Về bản tăng tốc ESP32: 556 tệp đối tượng của năm dự án đư
 
 ## Phiên bản trên máy và kết quả GitHub
 
-Trên máy đang là APK của nhánh `tab-s8`, commit `3eace5f5`, cài đè lúc 4h16. Tôi chép thêm ba bản sửa sau đó vào phần extension đã cài: `f0518bc3`, `8558f995` và `88cf989b`. Vì vậy máy đang có đủ mọi bản sửa trong bảng trên.
+Trên máy đang là APK của nhánh `tab-s8`, commit `3eace5f5`, cài đè lúc 4h16. Tôi chép thêm ba bản sửa sau đó vào phần extension đã cài: `f0518bc3`, `8558f995` và `88cf989b`. PlatformIO IDE trên máy cũng được vá tay giống như khi cài mới. Vì vậy máy đang có đủ mọi bản sửa trong bảng trên.
 
-Khi cài APK mới hơn, hãy chọn bản có ba commit này. Bản cũ hơn sẽ ghi đè phần extension và mất chúng.
+**Lúc viết, nhánh `tab-s8` chưa gộp các commit từ `f0518bc3` tới `b1b7408c`.** Khi cài APK mới, hãy chọn bản của `tab-s8` có `88cf989b`. Bản cũ hơn sẽ ghi đè phần extension và mất ba bản sửa này.
 
 | Commit | Kết quả trên GitHub |
 |--------|---------------------|
 | `3eace5f5` | đạt toàn bộ: APK, phép thử Kotlin, ba mẫu, mọi phép kiểm tra |
+| `f0518bc3` | APK, phép thử Kotlin và ba mẫu đạt; một phép kiểm tra hỏng do lỗi trong chính phép thử, đã sửa ở `86fec4ad` |
 | `86fec4ad` | ba mẫu và mọi phép kiểm tra đạt, APK đã build; phép thử Kotlin còn chạy lúc viết |
 | `8558f995` | phép kiểm tra đạt; job mẫu dừng vì máy chủ tải Debian báo 503, từ đó có bản sửa `88cf989b` |
-| `b1b7408c` | phép kiểm tra đạt; phần còn lại còn chạy lúc viết |
+| `88cf989b` | ba mẫu và mọi phép kiểm tra đạt, APK đã build; phép thử Kotlin còn chạy lúc viết |
+| `b1b7408c` | mọi phép kiểm tra đạt; phần còn lại còn chạy lúc viết |
 
 ## Những việc tôi đã làm trên máy bạn
 
