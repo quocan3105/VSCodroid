@@ -105,8 +105,22 @@ function prepare() {
     }
 }
 
+const coreDir = () => process.env.PLATFORMIO_CORE_DIR || path.join(os.homedir(), '.platformio');
+
 /** Runs a program of PlatformIO. What it installs stays in ~/.platformio, the targets of hard links too. */
-const inside = (command, options = {}) => linux.run(command, { ...options, links: path.join(process.env.PLATFORMIO_CORE_DIR || path.join(os.homedir(), '.platformio'), '.links') });
+const inside = (command, options = {}) => linux.run(command, { ...options, links: path.join(coreDir(), '.links') });
+
+/**
+ * Deletes the archives PlatformIO has unpacked. It keeps them for a week, two gigabytes after the
+ * first ESP32 build. One from the last ten minutes may be what another window is unpacking.
+ */
+function tidy() {
+    const dir = path.join(coreDir(), '.cache/downloads');
+    for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+        const file = path.join(dir, name);
+        try { if (Date.now() - fs.statSync(file).mtimeMs > 600e3) fs.rmSync(file, { recursive: true, force: true }); } catch { /* It went by itself. */ }
+    }
+}
 
 async function output(command, cwd) {
     let text = '';
@@ -206,6 +220,7 @@ async function pio(args, tools) {
         const since = Date.now();
         const code = await inside(['pio', ...build]);
         if (code !== 0) return code;
+        tidy();
         if (others.includes('compiledb')) await require('./clangd').refresh(dir, since);
     }
     if (targets.includes('upload')) {
