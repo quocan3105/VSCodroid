@@ -67,9 +67,9 @@ Lúc build máy còn trống ít nhất 1.543 MB. Tắt hai extension Claude Cod
 
 ## Dung lượng
 
-`scripts/slim-assets.py` và `scripts/slim-icu.py` chạy trong lúc build của nhánh này (`VSCODROID_SLIM=1`). Đo trên các file của bản 1.14.2 đã phát hành: APK từ 157 xuống khoảng 112 MB, phần giải nén ra máy bớt khoảng 76 MB. Bản debug nặng hơn khoảng 20 MB nên hãy dùng bản tối ưu.
+`scripts/slim-assets.py` và `scripts/slim-icu.py` chạy trong lúc build của nhánh này (`VSCODROID_SLIM=1`). Hai lượt build trên GitHub, trước và sau khi cắt, tính theo file tải về: bản tối ưu từ 154,5 xuống **107,6 MB**, bản debug từ 178,0 xuống 127,4 MB. APK debug sau khi giải nén khoảng 143 MB, bản cài sáng 25/12 là 194,4 MB. Phần giải nén ra máy bớt khoảng 76 MB, tính trên các file của bản 1.14.2 đã phát hành.
 
-| Bỏ gì | APK bớt (MB) | Mất gì |
+| Bỏ gì | APK bớt (MB, tính trên bản 1.14.2) | Mất gì |
 |-------|--------------|--------|
 | Hai ảnh động nền khung chat | 19,3 | Nền `koi-light`, `koi-dark` thành ảnh tĩnh |
 | Dữ liệu ngôn ngữ của Node, giữ tiếng Anh và tiếng Việt | 10,4 | `Intl` trong extension dùng mẫu chung cho tiếng khác; tách từ tiếng Trung, Nhật, Thái |
