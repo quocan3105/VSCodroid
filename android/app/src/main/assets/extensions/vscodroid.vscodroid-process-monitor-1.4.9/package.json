@@ -41,6 +41,12 @@
           "default": false,
           "scope": "machine",
           "markdownDescription": "%config.antigravity.runEngine%"
+        },
+        "vscodroid.agents.keepAwake": {
+          "type": "boolean",
+          "default": true,
+          "scope": "machine",
+          "markdownDescription": "%config.agents.keepAwake%"
         }
       }
     }

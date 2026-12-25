@@ -12,6 +12,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
+    <!-- Keep the processor running with the screen off while an AI agent works,
+         and for ten minutes after its last work (AgentWakeLock). The setting
+         vscodroid.agents.keepAwake turns it off. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <!-- Notifications: server status in notification shade -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 

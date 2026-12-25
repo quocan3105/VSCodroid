@@ -31,7 +31,7 @@ const UID = process.getuid();
  * and then indexes 11 and 12 for utime and stime, so the filler between ppid
  * and those two has to be exactly nine fields wide.
  */
-function writeProc(root, pid, argv, { uid = UID, ppid = 1, padding = 1 } = {}) {
+function writeProc(root, pid, argv, { uid = UID, ppid = 1, padding = 1, cpu = '7 3' } = {}) {
     const dir = path.join(root, String(pid));
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(
@@ -41,7 +41,7 @@ function writeProc(root, pid, argv, { uid = UID, ppid = 1, padding = 1 } = {}) {
     fs.writeFileSync(path.join(dir, 'cmdline'), argv.join('\0') + '\0'.repeat(padding));
     fs.writeFileSync(
         path.join(dir, 'stat'),
-        `${pid} (node) S ${ppid} ${'0 '.repeat(9)}7 3\n`,
+        `${pid} (node) S ${ppid} ${'0 '.repeat(9)}${cpu}\n`,
     );
 }
 
@@ -506,6 +506,114 @@ function checkRecycledPidStartsFreshBaseline(baseTmp) {
         Date.now = realNow;
         fs.rmSync(out, { recursive: true, force: true });
     }
+}
+
+/**
+ * The snapshot says when an AI agent last did real work, and only then.
+ *
+ * NodeService keeps the device awake for some minutes after that time, so both
+ * directions cost something: work that is missed lets the device sleep in the
+ * middle of it, and rest that is read as work holds it awake for nothing.
+ *
+ * Every case is one agent (pid 10) and what it started, read twice, one scan
+ * interval apart. `cpu` is utime, stime, cutime and cstime at each reading, and
+ * null means the process is not there.
+ *
+ * NEGATIVE CONTROL: drop cutime and cstime from readCpuTimeWithChildren, drop
+ * the walk over `children`, lower AGENT_WORK_TICKS to 4, or set `intervals` to 1,
+ * and in each case the row that names it goes red.
+ */
+function checkAgentWork(baseTmp) {
+    const root = fs.mkdtempSync(path.join(baseTmp, 'agent-work-'));
+    const HOME = `${FILES}/home`;
+    const MUSL = ['/data/app/x/lib/arm64/libldmusl.so', '--preload=/x/libseccomp-shim.so', '--'];
+    const CLAUDE = [...MUSL, `${HOME}/.local/bin/claude`, '--continue'];
+    const BASH = ['/data/data/com.vscodroid/lib/arm64/libbash.so', '-c', 'make'];
+    const ticks = monitor.AGENT_WORK_TICKS;
+    const second = monitor.SCAN_INTERVAL_MS;
+    const still = (argv, ppid = 1) => ({ argv, ppid, cpu: ['500 100 0 0', '500 100 0 0'] });
+    const rows = [
+        // what it is, the processes, whether the second scan is work, and the time between the two
+        ['an idle Claude Code', { 10: { argv: CLAUDE, cpu: ['500 100 0 0', '503 101 0 0'] } }, false],
+        ['one receiving a slow answer', { 10: { argv: CLAUDE, cpu: ['500 100 0 0', '509 103 0 0'] } }, false],
+        ['one just under the bar', { 10: { argv: CLAUDE, cpu: ['500 100 0 0', `${500 + ticks - 1} 100 0 0`] } }, false],
+        ['one at the bar', { 10: { argv: CLAUDE, cpu: ['500 100 0 0', `${500 + ticks - 1} 101 0 0`] } }, true],
+        ['three idle agents side by side', {
+            10: { argv: CLAUDE, cpu: ['500 100 0 0', '508 101 0 0'] },
+            11: { argv: [LINKER, `${HOME}/.gemini/bin/agy`], cpu: ['500 100 0 0', '508 101 0 0'] },
+            12: { argv: [...MUSL, `${HOME}/.opencode/bin/opencode`, 'serve'], cpu: ['500 100 0 0', '508 101 0 0'] },
+        }, false],
+        ['commands that came and went between the scans', { 10: { argv: CLAUDE, cpu: ['500 100 40 9', '503 101 60 19'] } }, true],
+        ['a build two processes below it', {
+            10: still(CLAUDE),
+            11: still(BASH, 10),
+            12: { argv: [`${FILES}/usr/bin/make`], ppid: 11, cpu: ['500 100 0 0', '900 150 0 0'] },
+        }, true],
+        ['a command that is new and has worked', {
+            10: still(CLAUDE), 11: { argv: BASH, ppid: 10, cpu: [null, '90 10 0 0'] },
+        }, true],
+        ['a command that is new and waits', {
+            10: still(CLAUDE), 11: { argv: BASH, ppid: 10, cpu: [null, '1 1 0 0'] },
+        }, false],
+        ['another process under the pid of one that ended', {
+            10: still(CLAUDE), 11: { argv: BASH, ppid: 10, cpu: ['500 100 0 0', '90 10 0 0'] },
+        }, true],
+        ['the same build in the person\'s own terminal', {
+            10: still(CLAUDE),
+            11: { argv: BASH, cpu: ['500 100 0 0', '900 150 0 0'] },
+        }, false],
+        ['a project directory called claude', {
+            10: { argv: [NODE, `${HOME}/projects/claude/build.js`], cpu: ['500 100 0 0', '900 150 0 0'] },
+        }, false],
+        ['Codex', { 10: { argv: [LINKER, `${HOME}/bin/codex`], cpu: ['500 100 0 0', '900 150 0 0'] } }, true],
+        ['Antigravity\'s engine', { 10: { argv: [LINKER, `${HOME}/x/agy`, 'hub'], cpu: ['500 100 0 0', '900 150 0 0'] } }, true],
+        ['opencode', { 10: { argv: [...MUSL, `${HOME}/x/opencode`, 'serve'], cpu: ['500 100 0 0', '900 150 0 0'] } }, true],
+        ['the Gemini CLI, a Node program', { 10: { argv: [NODE, `${HOME}/x/gemini.js`], cpu: ['500 100 0 0', '900 150 0 0'] } }, true],
+        ['an idle agent after a scan that came ten intervals late', {
+            10: { argv: CLAUDE, cpu: ['500 100 0 0', '530 110 0 0'] },
+        }, false, 10],
+    ];
+
+    const realNow = Date.now;
+    const read = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'vscodroid-processes.json'), 'utf8')).agentWorkAt;
+    try {
+        rows.forEach(([what, processes, work, intervals = 1], index) => {
+            // A copy of its own for every row, so no row starts from another's readings.
+            const dir = path.join(root, String(index));
+            fs.mkdirSync(dir);
+            const copy = path.join(dir, 'process-monitor.js');
+            fs.copyFileSync(MONITOR, copy);
+            const own = require(copy);
+            process.env.TMPDIR = dir;
+            const begun = 1_700_000_000_000;
+            const scanAt = (reading, time) => {
+                const proc = path.join(dir, `proc${reading}`);
+                fs.mkdirSync(proc);
+                for (const [pid, { argv, ppid, cpu }] of Object.entries(processes)) {
+                    if (cpu[reading] !== null) writeProc(proc, Number(pid), argv, { ppid, cpu: cpu[reading] });
+                }
+                Date.now = () => time;
+                own.start({ procRoot: proc });
+                own.stop();
+                return read(dir);
+            };
+            assert.strictEqual(
+                scanAt(0, begun), 0,
+                `${what}: the first scan already calls it work. Its readings are whole lifetimes, so every ` +
+                    'start of the editor server beside a long-lived agent would hold the device awake',
+            );
+            const later = begun + intervals * second;
+            assert.strictEqual(
+                scanAt(1, later), work ? later : 0,
+                `${what}: ${work ? 'work the device may now sleep through' : 'rest that keeps the device awake'}`,
+            );
+        });
+    } finally {
+        Date.now = realNow;
+        process.env.TMPDIR = baseTmp;
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+    return rows.length;
 }
 
 /**
@@ -1049,6 +1157,7 @@ function run(tmp, proc, signals) {
     checkSymlinkedBootstrapPath(tmp);
     checkPreloadStripsItself(tmp);
     checkRecycledPidStartsFreshBaseline(tmp);
+    const agentRows = checkAgentWork(tmp);
 
     assert.deepStrictEqual(
         signals, [],
@@ -1061,6 +1170,7 @@ function run(tmp, proc, signals) {
         `${labelled.length} types all labelled by the status bar extension, ` +
         `a ${cadence} ms scan inside the extension's ${STALE_AFTER_MS} ms staleness bound, ` +
         `${named} rows named after the program they run, ` +
+        `${agentRows} cases of an agent at work or at rest, ` +
         `${idleServers.length} idle servers published and none signalled at ${later.total} ` +
         'processes or under memory pressure, ' +
         `snapshot rewritten after its directory was reclaimed and replaced whole or not at all, ` +

@@ -1571,6 +1571,17 @@ Use **View: Toggle Zen Mode** in the Command Palette to enter or leave Zen Mode,
 - Close terminals you are not using. Each open terminal is a separate bash process.
 - An idle language server is not killed, by a timer or by hand: its extension restarts it within a second. Disabling the extension that starts it is what frees the slot; **VSCodroid: Show Process Tree** marks the idle ones.
 - Avoid leaving dev servers running in the background when not in use.
+- An AI agent at work keeps the device awake. See below.
+
+### Agents and a Screen That Is Off
+
+While an AI agent works, VSCodroid keeps the processor running, so a long task goes on after the screen turns off. This covers agents that run as a program of their own: Claude Code, Codex, Antigravity, opencode and Gemini CLI, in a terminal or in their panel, and the commands they start.
+
+- The screen itself still turns off as you have set it.
+- The device may sleep again ten minutes after the agent's last work. An agent that waits for your answer does no work, so an open panel does not hold the device awake.
+- An agent that waits longer than ten minutes for one answer of its model can be put to sleep in that wait.
+- It uses more battery. To turn it off, open Settings, search for `vscodroid.agents.keepAwake` and clear the box.
+- A build or a server you start yourself in a terminal does not keep the device awake.
 
 ### Touch Gestures
 

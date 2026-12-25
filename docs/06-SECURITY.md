@@ -344,12 +344,13 @@ Native responses on the workbench origin require `EditorGateway` to own the clie
 | `INTERNET`                       | Open VSX, GitHub, toolchain downloads, built-in schema and package-registry lookups | Install time   |
 | `FOREGROUND_SERVICE`             | Keep Node.js alive in background                | Install time   |
 | `FOREGROUND_SERVICE_SPECIAL_USE` | Dev server foreground service type              | Install time   |
+| `WAKE_LOCK`                      | Keep the processor running with the screen off while an AI agent works, and for ten minutes after its last work (`AgentWakeLock`). Each hold has a timeout, an agent that waits for the person renews nothing, and `vscodroid.agents.keepAwake` turns it off | Install time   |
 | `POST_NOTIFICATIONS`             | Foreground Service notification (API 33+)       | Runtime        |
 | `MANAGE_EXTERNAL_STORAGE`        | All files access, so a folder on shared storage opens in place, by its path (`AllFilesAccess`). The app works without it, through SAF and a copy | Only when the person turns its switch on in the system settings; **VSCodroid: Allow All Files Access** explains it first and then shows that switch |
 | `WRITE_EXTERNAL_STORAGE` (`maxSdkVersion` 29) | The same on Android 10, which has no All files access; with `requestLegacyExternalStorage` it opens shared storage by path there | Runtime, Android 10 only, from the same command |
 | `com.termux.permission.RUN_COMMAND` | Termux's own permission for its `RunCommandService`, which the Run in Termux screen sends a command to (`TermuxSender`) | Runtime, from that screen, and only when Termux is installed |
 
-Those seven are what **this app's own** `AndroidManifest.xml` declares. The last three are held
+Those eight are what **this app's own** `AndroidManifest.xml` declares. The last three are held
 only once the person gives them, and what each then opens is wide, so it is written down here.
 All files access lets the editor server, every terminal and every extension read and change any
 file on shared storage, where other apps keep theirs; the app's own files, its tokens and keys
@@ -374,12 +375,10 @@ is, and reading it is the step that catches a library adding a permission nobody
 
 ### 4.2 Permissions this app does not hold
 
-Nothing below is declared. `WAKE_LOCK` was listed in this document as though it were held, until
-2026-08-20; the rest have never been in scope.
+Nothing below is declared, and none of it has ever been in scope.
 
 | Permission                                              | Why not                                                                                                                                                                                                                                                          |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `WAKE_LOCK`                                             | A consequence worth knowing: a foreground service raises process priority but does not keep the CPU awake, so a long build or test run in the terminal can stall when the screen goes off. Holding a wake lock is a product decision nobody has made yet           |
 | `READ_EXTERNAL_STORAGE`                                 | Not declared by name. On Android 10 the write permission above carries reading with it, and later releases use All files access or SAF                                                                                                                                                                    |
 | `REQUEST_INSTALL_PACKAGES`                              | Not needed. The app installs no APKs; toolchains land in `filesDir` as plain files                                                                                                                                                                                |
 | `CAMERA`, `MICROPHONE`, `LOCATION`, `CONTACTS`, `PHONE` | Not needed by a code editor                                                                                                                                                                                                                                      |

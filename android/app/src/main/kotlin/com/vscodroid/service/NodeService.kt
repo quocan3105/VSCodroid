@@ -237,6 +237,8 @@ class NodeService : Service() {
         processManager = ProcessManager(this)
         setupProcessCallbacks()
         usbBridge = UsbBridge(applicationContext).also { it.start() }
+        // Ends with the scope, in [onDestroy], and gives its lock back there.
+        serviceScope.launch(Dispatchers.IO) { AgentWakeLock(applicationContext).watch { isServing } }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

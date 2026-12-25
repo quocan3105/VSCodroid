@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `clangd` completes code in those projects: a build tells it where the compiler inside Debian keeps its headers.
 - The files of the libraries and compilers open read-only, so a stray tap on a header does not change the library.
 - The compilers for chips find their headers without asking about every include folder: an ESP32 project that took 83 seconds to build on a Galaxy Tab S8 takes 31.
+- The device stays awake while an AI agent works, and for ten minutes after its last work, so a task goes on with the screen off: Claude Code, Codex, Antigravity, opencode and Gemini CLI. It uses more battery and one new permission, `WAKE_LOCK`; `vscodroid.agents.keepAwake` turns it off.
 
 ### Changed
 

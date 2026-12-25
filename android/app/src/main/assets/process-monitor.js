@@ -2,8 +2,9 @@
  * VSCodroid Process Monitor
  *
  * Scans /proc to count and classify the processes this app's uid owns, marks
- * the language servers among them idle once their CPU time has sat still, and
- * writes a JSON snapshot for the status bar extension to read.
+ * the language servers among them idle once their CPU time has sat still, notes
+ * when an AI agent last did real work, and writes a JSON snapshot for the status
+ * bar extension and NodeService to read.
  */
 
 'use strict';
@@ -210,6 +211,28 @@ const LANG_SERVER_PATTERNS = [
     'tailwindServer', 'tailwindModeServer'
 ];
 
+// The AI agents that run as a program of their own, by the name of that program:
+// the Claude Code CLI (its extension starts the same one), Codex, Antigravity's
+// engine, opencode and the Gemini CLI. An agent that lives inside the extension
+// host has no process to look at and is not seen here.
+const AGENT_PROGRAMS = ['claude', 'codex', 'agy', 'opencode', 'gemini'];
+
+// The CPU time, in clock ticks of 10 ms, that one process of an agent has to use
+// in one scan interval for the scan to call it work. NodeService keeps the
+// device awake for some minutes after the last scan that saw work, so this has
+// to stay above what an agent costs while it waits for the person, or an open
+// and forgotten panel would hold the device awake for good.
+//
+// Measured on a Galaxy Tab S8 with Claude Code 2.1.358, per 10 s: 3 to 4 ticks
+// idle, 8 while it waits for the first word of an answer, 11 to 12 while a slow
+// answer arrives. Reading files, editing and running commands cost far more. So
+// waiting on the model is not seen as work, and does not have to be: sending the
+// question is, and the time NodeService adds covers the wait.
+//
+// Per process rather than for all of them together: several idle agents side by
+// side add up to more than this.
+const AGENT_WORK_TICKS = 20;
+
 let outputPath = '';
 let myUid = 0;
 let scanTimer = null;
@@ -220,6 +243,15 @@ let procRoot = '/proc';
 
 // Track language server CPU time for idle detection: pid -> { cpuTime, lastActive }
 const lsCpuTracker = new Map();
+
+// The CPU time each process of an agent had at the last scan, pid -> ticks, and
+// when that was. The 0 is what keeps the first scan from calling anything work:
+// its readings are whole lifetimes and say nothing about the last few seconds,
+// and trackAgentWork measures them against the time since 1970.
+let agentCpu = new Map();
+let agentScanAt = 0;
+// When a scan last saw an agent at work, in the same clock as `timestamp`, or 0.
+let agentWorkAt = 0;
 
 // No pid parameter, and its absence is the accurate description. This took the
 // forked editor server's pid, assigned it to a module-level `rootPid` and printed
@@ -307,6 +339,19 @@ function readCpuTime(pid) {
     const utime = parseInt(fields[11], 10) || 0;
     const stime = parseInt(fields[12], 10) || 0;
     return utime + stime;
+}
+
+/**
+ * The same, with the CPU time of the children the process has already waited for
+ * (cutime and cstime). An agent runs `git status` or `grep` in a fraction of a
+ * second, between two scans, and this is where that work is still visible.
+ */
+function readCpuTimeWithChildren(pid) {
+    const content = readFileQuiet(path.join(procRoot, String(pid), 'stat'));
+    const closeParen = content ? content.lastIndexOf(')') : -1;
+    if (closeParen < 0) return -1;
+    const fields = content.slice(closeParen + 2).split(' ');
+    return [11, 12, 13, 14].reduce((sum, i) => sum + (parseInt(fields[i], 10) || 0), 0);
 }
 
 /**
@@ -504,6 +549,47 @@ function classify(argv) {
     return 'unknown';
 }
 
+/** Whether this command line is one of AGENT_PROGRAMS, started by itself or through an interpreter. */
+function isAgent(argv) {
+    const names = [programArguments(argv)[0], scriptArgument(argv)]
+        .map((arg) => path.basename(arg || '').toLowerCase());
+    return AGENT_PROGRAMS.some((agent) => names.some((name) => namesProgram(name, agent)));
+}
+
+/**
+ * Moves agentWorkAt to `now` when an agent, or anything an agent started, has
+ * used AGENT_WORK_TICKS or more since the last scan.
+ *
+ * `parents` is pid -> ppid of every process of this app, `agents` the pids that
+ * are agents themselves.
+ */
+function trackAgentWork(parents, agents, now) {
+    const family = new Set(agents);
+    const children = new Map();
+    for (const [pid, ppid] of parents) {
+        if (!children.has(ppid)) children.set(ppid, []);
+        children.get(ppid).push(pid);
+    }
+    // A Set is walked in the order it is filled, so what is added here is visited too.
+    for (const pid of family) for (const child of children.get(pid) || []) family.add(child);
+
+    // A scan that comes late has more idle time in it, so the bar rises with it.
+    const intervals = Math.max(1, (now - agentScanAt) / SCAN_INTERVAL_MS);
+    const readings = new Map();
+    for (const pid of family) {
+        const cpuTime = readCpuTimeWithChildren(pid);
+        if (cpuTime < 0) continue;
+        readings.set(pid, cpuTime);
+        const before = agentCpu.get(pid);
+        // A pid not seen before, or one whose time went back and so is another
+        // process now, has done all of its work since the last scan.
+        const used = before === undefined || cpuTime < before ? cpuTime : cpuTime - before;
+        if (used >= AGENT_WORK_TICKS * intervals) agentWorkAt = now;
+    }
+    agentCpu = readings;
+    agentScanAt = now;
+}
+
 function scan() {
     try {
         const now = Date.now();
@@ -528,10 +614,12 @@ function scan() {
         // 2. Classify each process, this one included
         const tree = [];
         const activeLsPids = new Set();
+        const agents = [];
 
         for (const [pid, info] of allProcs) {
             const cmdline = readCmdline(pid);
             if (!cmdline.length) continue;
+            if (isAgent(cmdline)) agents.push(pid);
 
             // This code runs inside the editor server (server-main.js), and
             // Android's per-UID phantom accounting counts every owned process,
@@ -564,11 +652,14 @@ function scan() {
             }
         }
 
+        trackAgentWork(new Map([...allProcs].map(([pid, info]) => [pid, info.ppid])), agents, now);
+
         // 4. Write snapshot. Nothing is signalled between the scan and the
         //    write: see IDLE_THRESHOLD_MS for why a kill here reclaims nothing.
         const snapshot = {
             timestamp: now,
             total: tree.length,
+            agentWorkAt,
             budget: {
                 current: tree.length,
                 idle: IDLE_BASELINE,
@@ -649,11 +740,14 @@ function trackLangServer(pid, now) {
     // else: cpuTime unchanged, lastActive stays the same (idle)
 }
 
+// AGENT_WORK_TICKS is exported for the same script, whose fixtures sit on both
+// sides of it.
+//
 // SCAN_INTERVAL_MS is exported for scripts/test-process-monitor.js alone: the
 // status bar extension decides from its own constant how old a snapshot may be
 // before it stops trusting it, and that bound only holds while this cadence
 // stays under it. Nothing on device reads it.
-module.exports = { start, stop, REH_ROOT, SCAN_INTERVAL_MS };
+module.exports = { start, stop, REH_ROOT, SCAN_INTERVAL_MS, AGENT_WORK_TICKS };
 
 // Self-start when server.js preloads this file into the editor server it forks.
 // Running inside server-main.js keeps process snapshots alive when the

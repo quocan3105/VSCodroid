@@ -25,12 +25,14 @@ All code execution -- whether Node.js, Python, Bash, or any other bundled runtim
 
 The system WebView that draws the editor is a Google component. VSCodroid opts it out of WebView's usage metrics; its Safe Browsing check of the addresses a page loads stays on.
 
-The app asks for seven Android permissions of its own. `INTERNET` covers the
+The app asks for eight Android permissions of its own. `INTERNET` covers the
 connections listed under **Network Access** below, and the loopback
 traffic between the editor page and the local server. `FOREGROUND_SERVICE` and
 `FOREGROUND_SERVICE_SPECIAL_USE` keep that local server alive while you are
-working. `POST_NOTIFICATIONS` is for the notification showing the server's
-status.
+working. `WAKE_LOCK` keeps the processor running with the screen off while an AI
+agent you started works, and for ten minutes after its last work; the setting
+`vscodroid.agents.keepAwake` turns that off. `POST_NOTIFICATIONS` is for the
+notification showing the server's status.
 
 The other three do nothing until you turn them on yourself, and the app works
 without them. `MANAGE_EXTERNAL_STORAGE` is Android's All files access, which
