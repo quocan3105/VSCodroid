@@ -234,9 +234,16 @@ const AGENT_PROGRAMS = ['claude', 'codex', 'agy', 'opencode', 'gemini'];
 const AGENT_WORK_TICKS = 20;
 
 // The same for an agent that rests less quietly. opencode 2.6.7 keeps tidying its
-// memory: 5 to 32 ticks per 10 s over ten idle minutes, against 70 to 120 for one
-// question without a tool. Below 32 its open panel holds the device awake for good.
-const AGENT_WORK_TICKS_OF = { opencode: 50 };
+// memory, 3 to 32 ticks per 10 s, and every ten minutes or more it does a job of
+// its own that costs 65. A short question to it costs 44 to 98, so one scan over
+// this bar can be either. It is taken for work that is LONE_WORK_AGE_MS old
+// already, which leaves two of the ten minutes AgentWakeLock.kt keeps the device
+// awake: enough for a short answer, and little to lose on an idle panel. Work that
+// goes on for longer than two scans, or comes back within those two minutes, is
+// work like any other agent's.
+const RESTLESS_AGENT_TICKS = { opencode: 38 };
+const LONE_WORK_AGE_MS = 8 * 60_000;
+const LONE_WORK_GAP_MS = 2 * 60_000;
 
 let outputPath = '';
 let myUid = 0;
@@ -255,6 +262,8 @@ const lsCpuTracker = new Map();
 // and trackAgentWork measures them against the time since 1970.
 let agentCpu = new Map();
 let agentScanAt = 0;
+// The last burst of each restless agent, pid -> { from, last }.
+const agentBursts = new Map();
 // When a scan last saw an agent at work, in the same clock as `timestamp`, or 0.
 let agentWorkAt = 0;
 
@@ -561,9 +570,19 @@ function agentOf(argv) {
     return AGENT_PROGRAMS.find((agent) => names.some((name) => namesProgram(name, agent)));
 }
 
+/** Whether work of the restless agent `pid` seen `now` is a burst that stands alone. See RESTLESS_AGENT_TICKS. */
+function standsAlone(pid, now) {
+    let burst = agentBursts.get(pid);
+    if (!burst || now < burst.last || now - burst.last > LONE_WORK_GAP_MS) burst = { from: now };
+    burst.last = now;
+    agentBursts.set(pid, burst);
+    // Half an interval more than one, so that a burst cut in two by a scan is still one.
+    return now - burst.from < 1.5 * SCAN_INTERVAL_MS;
+}
+
 /**
  * Moves agentWorkAt to `now` when an agent, or anything an agent started, has
- * used its AGENT_WORK_TICKS or more since the last scan.
+ * used AGENT_WORK_TICKS or more since the last scan.
  *
  * `parents` is pid -> ppid of every process of this app, `agents` is pid -> name
  * of those that are agents themselves.
@@ -589,9 +608,13 @@ function trackAgentWork(parents, agents, now) {
         // A pid not seen before, or one whose time went back and so is another
         // process now, has done all of its work since the last scan.
         const used = before === undefined || cpuTime < before ? cpuTime : cpuTime - before;
-        const bar = AGENT_WORK_TICKS_OF[agents.get(pid)] || AGENT_WORK_TICKS;
-        if (used >= bar * intervals) agentWorkAt = now;
+        const restless = RESTLESS_AGENT_TICKS[agents.get(pid)];
+        if (used < (restless || AGENT_WORK_TICKS) * intervals) continue;
+        const workAt = restless && standsAlone(pid, now) ? now - LONE_WORK_AGE_MS : now;
+        // Later than now is what a clock that was set back leaves behind.
+        if (workAt > agentWorkAt || agentWorkAt > now) agentWorkAt = workAt;
     }
+    for (const pid of agentBursts.keys()) if (!readings.has(pid)) agentBursts.delete(pid);
     agentCpu = readings;
     agentScanAt = now;
 }
@@ -754,7 +777,7 @@ function trackLangServer(pid, now) {
 // status bar extension decides from its own constant how old a snapshot may be
 // before it stops trusting it, and that bound only holds while this cadence
 // stays under it. Nothing on device reads it.
-module.exports = { start, stop, REH_ROOT, SCAN_INTERVAL_MS, AGENT_WORK_TICKS, AGENT_WORK_TICKS_OF };
+module.exports = { start, stop, REH_ROOT, SCAN_INTERVAL_MS, AGENT_WORK_TICKS, LONE_WORK_AGE_MS };
 
 // Self-start when server.js preloads this file into the editor server it forks.
 // Running inside server-main.js keeps process snapshots alive when the

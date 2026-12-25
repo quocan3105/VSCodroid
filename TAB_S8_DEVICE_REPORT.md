@@ -25,7 +25,10 @@ Thử trên APK tối ưu của nhánh `tab-s8`, commit `ee6ad98b`, cài đè l�
 | Giữ máy thức khi agent làm việc | hệ thống ghi nhận từ lúc opencode khởi động |
 | Cho máy ngủ lại sau 10 phút | **hỏng ở bản này**: panel opencode để yên vẫn giữ máy thức |
 
-Lỗi cuối là do opencode lúc rảnh vẫn dùng CPU để dọn bộ nhớ, tới 32 nhịp mỗi 10 giây, trong khi ngưỡng là 20. Trả lời một câu hỏi thì tốn 70 đến 120, nên opencode giờ có ngưỡng riêng là 50. Claude Code để rảnh 10 phút không vượt quá 15 nên giữ ngưỡng cũ. Bản sửa này chưa thử trên máy.
+Lỗi cuối là do opencode lúc rảnh vẫn dùng CPU để dọn bộ nhớ, tới 32 nhịp mỗi 10 giây, trong khi ngưỡng là 20. Claude Code để rảnh 10 phút không vượt quá 15 nên không bị.
+
+- **Lần sửa thứ nhất** (`8e3c96a9`, cài lúc 18h20): ngưỡng riêng 50 cho opencode. Máy được phép ngủ lại, nhưng thỉnh thoảng opencode tự làm một việc nền tốn 65 nhịp và máy bị giữ thêm 10 phút. Trong 35 phút để yên có một lần như vậy.
+- **Lần sửa thứ hai**: một câu hỏi ngắn chỉ tốn 44 đến 98 nhịp, nên không ngưỡng nào tách được nó khỏi việc nền. Giờ một đợt lẻ chỉ giữ máy 2 phút; làm việc kéo dài hoặc có chạy lệnh thì vẫn đủ 10 phút. Chưa thử trên máy.
 
 Chưa thử: tắt màn hình thật khi agent đang làm việc, và mức CPU lúc rảnh của Antigravity.
 

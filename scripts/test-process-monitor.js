@@ -516,11 +516,11 @@ function checkRecycledPidStartsFreshBaseline(baseTmp) {
  * middle of it, and rest that is read as work holds it awake for nothing.
  *
  * Every case is one agent (pid 10) and what it started, read twice, one scan
- * interval apart. `cpu` is utime, stime, cutime and cstime at each reading, and
- * null means the process is not there.
+ * interval apart, or at the intervals the row names. `cpu` is utime, stime, cutime
+ * and cstime at each reading, and null means the process is not there.
  *
  * NEGATIVE CONTROL: drop cutime and cstime from readCpuTimeWithChildren, drop
- * the walk over `children`, lower AGENT_WORK_TICKS to 4, empty AGENT_WORK_TICKS_OF,
+ * the walk over `children`, lower AGENT_WORK_TICKS to 4, empty RESTLESS_AGENT_TICKS,
  * or set `intervals` to 1, and in each case the row that names it goes red.
  */
 function checkAgentWork(baseTmp) {
@@ -534,7 +534,8 @@ function checkAgentWork(baseTmp) {
     const second = monitor.SCAN_INTERVAL_MS;
     const still = (argv, ppid = 1) => ({ argv, ppid, cpu: ['500 100 0 0', '500 100 0 0'] });
     const rows = [
-        // what it is, the processes, whether the second scan is work, and the time between the two
+        // what it is, the processes, what the last scan makes of it, and when each scan after the first comes.
+        // `true` is work seen then, 'lone' a burst that stands alone, and a number the scan whose work still counts.
         ['an idle Claude Code', { 10: { argv: CLAUDE, cpu: ['500 100 0 0', '503 101 0 0'] } }, false],
         ['one receiving a slow answer', { 10: { argv: CLAUDE, cpu: ['500 100 0 0', '509 103 0 0'] } }, false],
         ['one just under the bar', { 10: { argv: CLAUDE, cpu: ['500 100 0 0', `${500 + ticks - 1} 100 0 0`] } }, false],
@@ -568,22 +569,41 @@ function checkAgentWork(baseTmp) {
         }, false],
         ['Codex', { 10: { argv: [LINKER, `${HOME}/bin/codex`], cpu: ['500 100 0 0', '900 150 0 0'] } }, true],
         ['Antigravity\'s engine', { 10: { argv: [LINKER, `${HOME}/x/agy`, 'hub'], cpu: ['500 100 0 0', '900 150 0 0'] } }, true],
-        ['opencode', { 10: { argv: OPENCODE, cpu: ['500 100 0 0', '900 150 0 0'] } }, true],
         ['an idle opencode at its busiest', { 10: { argv: OPENCODE, cpu: ['500 100 0 0', '524 108 0 0'] } }, false],
-        ['an opencode answering a question', { 10: { argv: OPENCODE, cpu: ['500 100 0 0', '560 110 0 0'] } }, true],
+        ['an opencode in one burst', { 10: { argv: OPENCODE, cpu: ['500 100 0 0', '555 110 0 0'] } }, 'lone'],
+        ['one whose burst was cut in two by a scan', {
+            10: { argv: OPENCODE, cpu: ['500 100 0 0', '545 110 0 0', '590 120 0 0'] },
+        }, 'lone', [1, 2]],
+        ['one that is still at it in the third scan', {
+            10: { argv: OPENCODE, cpu: ['500 100 0 0', '545 110 0 0', '590 120 0 0', '635 130 0 0'] },
+        }, true, [1, 2, 3]],
+        ['one that is at it again a minute later', {
+            10: { argv: OPENCODE, cpu: ['500 100 0 0', '555 110 0 0', '565 112 0 0', '620 122 0 0'] },
+        }, true, [1, 7, 8]],
+        ['one with a second burst five minutes after the first', {
+            10: { argv: OPENCODE, cpu: ['500 100 0 0', '555 110 0 0', '700 130 0 0', '755 140 0 0'] },
+        }, 'lone', [1, 30, 31]],
+        ['a burst three minutes after real work, which it does not shorten', {
+            10: { argv: OPENCODE, cpu: ['500 100 0 0', '501 100 0 0', '590 110 0 0', '645 120 0 0'] },
+            11: { argv: BASH, ppid: 10, cpu: ['500 100 0 0', '900 150 0 0', '900 150 0 0', '900 150 0 0'] },
+        }, 1, [1, 18, 19]],
+        ['a burst after the clock was set back an hour', {
+            10: { argv: OPENCODE, cpu: ['500 100 0 0', '501 100 0 0', '556 110 0 0'] },
+            11: { argv: BASH, ppid: 10, cpu: ['500 100 0 0', '900 150 0 0', '900 150 0 0'] },
+        }, 'lone', [1, -360]],
         ['a command below an idle opencode', {
             10: still(OPENCODE), 11: { argv: BASH, ppid: 10, cpu: ['500 100 0 0', '520 105 0 0'] },
         }, true],
         ['the Gemini CLI, a Node program', { 10: { argv: [NODE, `${HOME}/x/gemini.js`], cpu: ['500 100 0 0', '900 150 0 0'] } }, true],
         ['an idle agent after a scan that came ten intervals late', {
             10: { argv: CLAUDE, cpu: ['500 100 0 0', '530 110 0 0'] },
-        }, false, 10],
+        }, false, [10]],
     ];
 
     const realNow = Date.now;
     const read = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'vscodroid-processes.json'), 'utf8')).agentWorkAt;
     try {
-        rows.forEach(([what, processes, work, intervals = 1], index) => {
+        rows.forEach(([what, processes, work, scans = [1]], index) => {
             // A copy of its own for every row, so no row starts from another's readings.
             const dir = path.join(root, String(index));
             fs.mkdirSync(dir);
@@ -608,10 +628,14 @@ function checkAgentWork(baseTmp) {
                 `${what}: the first scan already calls it work. Its readings are whole lifetimes, so every ` +
                     'start of the editor server beside a long-lived agent would hold the device awake',
             );
-            const later = begun + intervals * second;
+            const times = [begun, ...scans.map((n) => begun + n * second)];
+            const seen = times.slice(1).map((time, i) => scanAt(i + 1, time)).pop();
+            const last = times[times.length - 1];
+            const expected = work === true ? last
+                : work === 'lone' ? last - monitor.LONE_WORK_AGE_MS : work ? times[work] : 0;
             assert.strictEqual(
-                scanAt(1, later), work ? later : 0,
-                `${what}: ${work ? 'work the device may now sleep through' : 'rest that keeps the device awake'}`,
+                seen, expected,
+                `${what}: ${seen < expected ? 'work the device may now sleep through' : 'rest that keeps the device awake'}`,
             );
         });
     } finally {

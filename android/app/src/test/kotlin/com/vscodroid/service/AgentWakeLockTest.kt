@@ -175,6 +175,14 @@ class AgentWakeLockTest {
         assertTrue(Regex("""const snapshot = \{[^}]*\bagentWorkAt,""").containsMatchIn(monitor))
     }
 
+    /** The monitor dates a burst that stands alone back, so that little of the hold is left for it. */
+    @Test
+    fun `a burst that stands alone holds the device for two minutes`() {
+        val monitor = File("src/main/assets/process-monitor.js").readText()
+        val age = Regex("""const LONE_WORK_AGE_MS = (\d+) \* 60_000;""").find(monitor)!!.groupValues[1].toLong() * minute
+        assertEquals(2 * minute, agentHoldMs(now - age, now), "USER_GUIDE.md names two minutes")
+    }
+
     @Test
     fun `the setting is offered under the key that is read, on and for the machine`() {
         val extension = File("src/main/assets/extensions").listFiles().orEmpty()

@@ -1581,6 +1581,7 @@ While an AI agent works, VSCodroid keeps the processor running, so a long task g
 
 - The screen itself still turns off as you have set it.
 - The device may sleep again ten minutes after the agent's last work. An agent that waits for your answer does no work, so an open panel does not hold the device awake.
+- opencode does a little work of its own now and then while it rests. A single short burst, that or one short question to it, therefore keeps the device awake for two minutes and not ten. A longer task and the commands it runs count in full.
 - An agent that waits longer than ten minutes for one answer of its model can be put to sleep in that wait.
 - It uses more battery. To turn it off, open Settings, search for `vscodroid.agents.keepAwake` and clear the box.
 - A build or a server you start yourself in a terminal does not keep the device awake.
