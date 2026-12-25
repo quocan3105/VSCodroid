@@ -662,15 +662,17 @@ script by its path.
 
 What it does not reach is a program an extension starts on its own, without a
 terminal: an extension's own copy of Git, or a language server. VSCodroid covers
-one kind of such start itself: a program built for Android, started by its full
+two kinds of such start itself. A program built for Android, started by its full
 path with `spawn`, `execFile`, `spawnSync` or `execFileSync`, is handed to the
 system loader and given the terminal's program loader for whatever it starts in
 turn (see [Extensions That Bundle a Compiled
 Program](#extensions-that-bundle-a-compiled-program)). That has not been tried
 with an extension that depends on it, and it does not apply to a start that
 names, runs in or searches `~/.gemini` (see [Google
-Antigravity](#google-antigravity)). Anything else an extension starts from the
-app's storage still fails: a script with a `#!` line, a musl program, a program
+Antigravity](#google-antigravity)). A musl program started the same way is handed
+to the musl loader the app carries; what it starts in turn gets no program
+loader. Anything else an extension starts from the
+app's storage still fails: a script with a `#!` line, a program
 named without its full path (toolchain commands aside, see [Toolchains Must Be
 Started by Name](#toolchains-must-be-started-by-name)), and a start made through
 a shell, whose command gets no program loader, which is why this guide keeps
@@ -1946,6 +1948,13 @@ program built for Android itself that an extension downloads into its storage an
 `execFile` or their synchronous forms: the app hands it to the system loader, which is how the engine of Google
 Antigravity runs (see [Google Antigravity](#google-antigravity)), and gives it the terminal's program loader for
 whatever it starts in turn, unless the start names, runs in or searches `~/.gemini`.
+
+A musl program started that way, by its full path, is handed to the musl loader the app carries for the Claude Code
+CLI. The app carries musl's own library and no other. A program that needs more, such as `libstdc++.so.6` and
+`libgcc_s.so.1`, finds it in `~/.local/lib/musl` once you have put the arm64 files from an Alpine Linux package
+there; without them it ends at once with `Error loading shared library`. When the editor server stops or starts, the
+app ends such a program that the last one left running, unless the extension started it to run on its own. This has
+not been tried on a device yet.
 
 **How to recognise it.** The extension is installed and enabled, its commands are
 missing from the Command Palette or do nothing when run, and the Problems panel

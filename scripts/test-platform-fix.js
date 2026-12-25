@@ -560,7 +560,7 @@ for (const inherits of ['shell', 'env option']) {
 }
 checked += 6;
 for (const [label, call, conditions] of [
-    ['a musl executable, which needs its own loader', [MUSL, TOOL_ARGS, SPAWN_OPTIONS]],
+    ['a musl executable where the app\'s loader for one is not beside Node', [MUSL, TOOL_ARGS, SPAWN_OPTIONS]],
     ['a static or shared object with no interpreter entry', [STATIC, TOOL_ARGS, SPAWN_OPTIONS]],
     ['a script', [SCRIPT, TOOL_ARGS, SPAWN_OPTIONS]],
     ['an Android executable outside the data directory', [OUTSIDE, TOOL_ARGS, SPAWN_OPTIONS]],
@@ -627,7 +627,7 @@ for (const [label, how, call, expected] of [
     checked++;
 }
 for (const [label, how, call] of [
-    ['a musl executable', 'plain', [MUSL, ['--version'], VERSION_OPTIONS, CALLBACK]],
+    ['a musl executable without the app\'s loader', 'plain', [MUSL, ['--version'], VERSION_OPTIONS, CALLBACK]],
     ['a call that asks for a shell', 'plain', [ENGINE, ['--version'], { shell: true }, CALLBACK]],
     ['an executable outside the data directory', 'promisified', [OUTSIDE, ['--version'], VERSION_OPTIONS]],
 ]) {
@@ -665,6 +665,110 @@ assert.deepStrictEqual(
     'a worker with the preload in execArgv did not start the executable through the linker',
 );
 checked++;
+
+// A program built for Linux with musl (opencode's) names a loader Android does not have. The app carries that
+// loader and the shim it needs beside Node in the native library directory, and a musl program in the app's storage
+// is started as `libldmusl.so --preload=<shim> --library-path=<~/.local/lib/musl> -- <file> <args>`. Nothing is
+// added to its environment: a Bionic preload is not one musl's loader can map, and the shim named there would reach
+// every Bionic program below. A run takes its Node to be the app's own through process.execPath.
+const APP_NATIVE = path.join(tmp, 'app-native');
+const MUSL_LOADER = put(path.join(APP_NATIVE, 'libldmusl.so'), 'elf');
+const MUSL_SHIM = put(path.join(APP_NATIVE, 'libseccomp-shim.so'), 'elf');
+/** A preload that places Node in `dir` and then loads `record`. */
+const nodeIn = (dir, record = RECORD_SPAWN) => put(path.join(dir, `record-from-${path.basename(record)}`),
+    `process.execPath = ${JSON.stringify(path.join(dir, 'libnode.so'))};\nrequire(${JSON.stringify(record)});\n`);
+const IN_APP = nodeIn(APP_NATIVE);
+const muslLoaded = (file, args = [], home = NO_SETTINGS_HOME) =>
+    [MUSL_LOADER, [`--preload=${MUSL_SHIM}`, `--library-path=${home}/.local/lib/musl`, '--', file, ...args]];
+{
+    const inApp = (call, conditions = {}) => spawnedUnder(call, { record: IN_APP, ...conditions });
+    const LINK_TO_MUSL = path.join(tmp, 'outside/musl-link');
+    fs.symlinkSync(MUSL, LINK_TO_MUSL);
+    const OUTSIDE_MUSL = put(path.join(tmp, 'outside/musl-tool'), elf64('/lib/ld-musl-aarch64.so.1'));
+    const own = { ...SPAWN_OPTIONS, env: { PATH: '/usr/bin', LD_PRELOAD: '/x/libother.so', LD_LIBRARY_PATH: '/x' } };
+    for (const [label, call, expected] of [
+        ['arguments and options', [MUSL, TOOL_ARGS, SPAWN_OPTIONS], [...muslLoaded(MUSL, TOOL_ARGS), SPAWN_OPTIONS]],
+        ['arguments alone', [MUSL, TOOL_ARGS], muslLoaded(MUSL, TOOL_ARGS)],
+        ['no argument list', [MUSL, SPAWN_OPTIONS], [...muslLoaded(MUSL), SPAWN_OPTIONS]],
+        ['a null argument list', [MUSL, null, SPAWN_OPTIONS], [...muslLoaded(MUSL), SPAWN_OPTIONS]],
+        ['an argument the loader would read as its own', [MUSL, ['--list'], SPAWN_OPTIONS], [...muslLoaded(MUSL, ['--list']), SPAWN_OPTIONS]],
+        ['an environment of its own, which keeps what it names', [MUSL, TOOL_ARGS, own], [...muslLoaded(MUSL, TOOL_ARGS), own]],
+        // musl's loader lists a program's libraries, and does not start it, when its own name ends in `ldd`.
+        ['argv0, which the loader would read as its own name', [MUSL, TOOL_ARGS, { ...SPAWN_OPTIONS, argv0: 'ldd' }], [...muslLoaded(MUSL, TOOL_ARGS), SPAWN_OPTIONS]],
+        ['a link from outside the data directory that ends inside it', [LINK_TO_MUSL, TOOL_ARGS, SPAWN_OPTIONS], [...muslLoaded(LINK_TO_MUSL, TOOL_ARGS), SPAWN_OPTIONS]],
+        ['the system linker written out in front of it, which cannot run it', [BIONIC_LINKER, [MUSL, ...TOOL_ARGS], SPAWN_OPTIONS], [...muslLoaded(MUSL, TOOL_ARGS), SPAWN_OPTIONS]],
+        ['a program built for Android beside it', [ENGINE, TOOL_ARGS, SPAWN_OPTIONS], [BIONIC_LINKER, [ENGINE, ...TOOL_ARGS], ROUTED]],
+    ]) {
+        assert.deepStrictEqual(inApp(call), expected, `a musl program, ${label}: not started through musl's loader, or changed on the way`);
+        checked++;
+    }
+    // The start as it is made names the loader, which is outside the data directory, so a second pass leaves it.
+    const once = inApp([MUSL, TOOL_ARGS, SPAWN_OPTIONS]);
+    assert.deepStrictEqual(inApp(once), once, 'a start already made through musl\'s loader changed on a second pass');
+    checked++;
+    const NO_SHIM = path.join(tmp, 'native-no-shim');
+    put(path.join(NO_SHIM, 'libldmusl.so'), 'elf');
+    const NO_LOADER = path.join(tmp, 'native-no-loader');
+    put(path.join(NO_LOADER, 'libseccomp-shim.so'), 'elf');
+    for (const [label, call, conditions] of [
+        ['one outside the data directory', [OUTSIDE_MUSL, TOOL_ARGS, SPAWN_OPTIONS]],
+        ['a call that asks for a shell', [MUSL, TOOL_ARGS, { ...SPAWN_OPTIONS, shell: true }]],
+        ['a static program', [STATIC, TOOL_ARGS, SPAWN_OPTIONS]],
+        ['a process that has the terminal interceptor', [MUSL, TOOL_ARGS, SPAWN_OPTIONS], { preload: '/data/user/0/com.vscodroid/files/usr/lib/libtermux-exec.so' }],
+        ['no shim beside the loader', [MUSL, TOOL_ARGS, SPAWN_OPTIONS], { record: nodeIn(NO_SHIM) }],
+        ['no loader beside the shim', [MUSL, TOOL_ARGS, SPAWN_OPTIONS], { record: nodeIn(NO_LOADER) }],
+    ]) {
+        assert.deepStrictEqual(inApp(call, conditions), call, `a musl program, ${label}: the spawn was changed`);
+        checked++;
+    }
+    // Its extension asks for its version with execFile before it starts the server.
+    for (const [how, call, expected] of [
+        ['plain', [MUSL, ['--version'], VERSION_OPTIONS, CALLBACK], [...muslLoaded(MUSL, ['--version']), VERSION_OPTIONS, null]],
+        ['plain', [MUSL, ['--version'], CALLBACK], [...muslLoaded(MUSL, ['--version']), null]],
+        ['promisified', [MUSL, ['--version'], VERSION_OPTIONS], [...muslLoaded(MUSL, ['--version']), VERSION_OPTIONS]],
+    ]) {
+        assert.deepStrictEqual(spawnedUnder([how, call], { record: nodeIn(APP_NATIVE, RECORD_EXEC), main: EXEC_MAIN }), [how, ...expected],
+            `execFile, a musl program, ${how}: not started through musl's loader, or its arguments changed`);
+        checked++;
+    }
+    // A musl program in ~/.gemini is held back by the engine's setting as any other program there.
+    const home = path.join(REAL_DATA, 'files/musl-home');
+    const IN_GEMINI = put(path.join(home, '.gemini/bin/musl-tool'), elf64('/lib/ld-musl-aarch64.so.1'));
+    assert.deepStrictEqual(inApp([IN_GEMINI, TOOL_ARGS, SPAWN_OPTIONS], { home }), [IN_GEMINI, TOOL_ARGS, SPAWN_OPTIONS],
+        'a musl program in ~/.gemini was started with the engine turned off');
+    checked++;
+}
+
+// A musl program started with spawn is noted while it runs, in a file named by its pid that holds its path, so the
+// editor server can end one left behind. The note goes when the program ends. One started detached asks to outlive
+// the one that started it, and one built for Android is none of this note's.
+{
+    const NOTE_RECORD = path.join(APP_NATIVE, 'record-child.js');
+    fs.writeFileSync(NOTE_RECORD,
+        "const { EventEmitter } = require('events');\n" +
+        `process.execPath = ${JSON.stringify(path.join(APP_NATIVE, 'libnode.so'))};\n` +
+        "require('child_process').spawn = function () { const c = new EventEmitter(); c.pid = 4242; return c; };\n");
+    const NOTE_MAIN = path.join(tmp, 'note-main.js');
+    fs.writeFileSync(NOTE_MAIN,
+        "const fs = require('fs');\nconst [call, dir, before] = JSON.parse(process.argv[2]);\n" +
+        "const read = () => { try { return fs.readdirSync(dir).map((name) => [name, fs.readFileSync(dir + '/' + name, 'utf8')]); } catch (e) { return []; } };\n" +
+        "if (before) { fs.mkdirSync(dir, { recursive: true }); fs.symlinkSync(before, dir + '/4242'); }\n" +
+        "const child = require('child_process').spawn(...call);\nconst during = read();\nchild.emit('exit', 0);\n" +
+        "console.log(JSON.stringify({ during, after: read() }));\n");
+    let homes = 0;
+    const noted = (call, before = null) => {
+        const home = path.join(tmp, `note-home-${homes++}`);
+        fs.mkdirSync(home, { recursive: true });
+        return spawnedUnder([call, path.join(home, '.vscodroid/musl-programs'), before], { record: NOTE_RECORD, main: NOTE_MAIN, home });
+    };
+    assert.deepStrictEqual(noted([MUSL, ['serve']]), { during: [['4242', MUSL]], after: [] }, 'a musl program was not noted while it ran, or its note stayed');
+    assert.deepStrictEqual(noted([MUSL, ['serve'], { detached: true }]), { during: [], after: [] }, 'a detached musl program was noted');
+    assert.deepStrictEqual(noted([ENGINE, ['--version']]), { during: [], after: [] }, 'a program built for Android was noted as a musl one');
+    const TARGET = put(path.join(tmp, 'outside/note-target'), 'kept');
+    assert.deepStrictEqual(noted([MUSL, ['serve']], TARGET), { during: [['4242', MUSL]], after: [] }, 'a link at the note was not replaced');
+    assert.strictEqual(fs.readFileSync(TARGET, 'utf8'), 'kept', 'the note was written through a link');
+    checked += 5;
+}
 
 // The Antigravity engine's page refuses to be framed by an extension webview
 // here, whose origin is https://<id>.vscode-cdn.net and not the `vscode-webview:`
@@ -2446,6 +2550,57 @@ setTimeout(finish, 6000);
             { env: { ...process.env, ...standInEnv, HOME: HUB_HOME, TERMUX_APP__DATA_DIR: DATA_LINK, LD_PRELOAD: '' }, encoding: 'utf8', timeout: 30000 },
         ).trim().split('\n').pop());
         assert.deepStrictEqual(got, want, `the engine at the server's end (${how}): ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`);
+        checked++;
+    }
+
+    // A musl program an extension left running is ended the same way, at the editor server's start, its exit and its
+    // SIGTERM, and only while the noted pid runs musl's loader on the noted path. The stand-in reads in /proc as such a
+    // start does: argv0 is only a name, and Node takes the options in front of `--` for the script's.
+    const MUSL_DRIVER = path.join(tmp, 'musl-reap-driver.js');
+    fs.writeFileSync(MUSL_DRIVER, `
+const cp = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const [notes, dir, fake, fix, when, what, script] = process.argv.slice(2);
+const idle = 'setInterval(function () {}, 1000)';
+const words = ['-e', idle, '--', script, 'serve'];
+const standIn = () => {
+    const child = cp.spawn(process.execPath, words, { stdio: 'ignore', argv0: what === 'another program' ? 'node' : '/data/app/old/lib/arm64/libldmusl.so' });
+    fs.mkdirSync(notes, { recursive: true });
+    fs.writeFileSync(path.join(notes, String(child.pid)), what === 'another path' ? script + '-other' : script);
+    fs.writeFileSync(path.join(notes, '2147483000'), script);
+    return child;
+};
+const main = path.join(dir, 'server-main.js');
+fs.writeFileSync(main, when === 'exit' ? 'setTimeout(function () { process.exit(0); }, 1500);' : idle);
+let left = when === 'start' ? standIn() : null;
+const server = cp.spawn(process.execPath, ['--require', fake, '--require', fix, main], { stdio: 'ignore' });
+let ended = null;
+const finish = () => {
+    console.log(JSON.stringify({ ended, notes: fs.readdirSync(notes).map((name) => (name === String(left.pid) ? 'the program' : name)) }));
+    left.kill('SIGKILL');
+    server.kill('SIGKILL');
+    process.exit(0);
+};
+const watch = () => left.on('exit', (code, signal) => { ended = signal; setTimeout(finish, 300); });
+if (left) watch(); else setTimeout(() => { left = standIn(); watch(); }, 700);
+if (when === 'SIGTERM') setTimeout(() => server.kill('SIGTERM'), 1200);
+setTimeout(finish, 4000);
+`);
+    for (const [when, what, want] of [
+        ['start', 'the program', { ended: 'SIGTERM', notes: ['the program'] }],
+        ['exit', 'the program', { ended: 'SIGTERM', notes: ['the program'] }],
+        ['SIGTERM', 'the program', { ended: 'SIGTERM', notes: ['the program'] }],
+        ['start', 'another program', { ended: null, notes: [] }],
+        ['start', 'another path', { ended: null, notes: [] }],
+    ]) {
+        const home = path.join(tmp, `musl-reap-home-${checked}`);
+        const got = JSON.parse(execFileSync(
+            process.execPath,
+            [MUSL_DRIVER, path.join(home, '.vscodroid/musl-programs'), EDITOR_DIR, FAKE_ANDROID, SERVER_FIX, when, what, MUSL],
+            { env: { ...process.env, HOME: home, TERMUX_APP__DATA_DIR: DATA_LINK, LD_PRELOAD: '' }, encoding: 'utf8', timeout: 30000 },
+        ).trim().split('\n').pop());
+        assert.deepStrictEqual(got, want, `a musl program left running, ${what} at the server's ${when}: ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`);
         checked++;
     }
 } else {
