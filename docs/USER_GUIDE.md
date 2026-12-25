@@ -1964,8 +1964,9 @@ A musl program started that way, by its full path, is handed to the musl loader 
 CLI. The app carries musl's own library and no other. A program that needs more, such as `libstdc++.so.6` and
 `libgcc_s.so.1`, finds it in `~/.local/lib/musl` once you have put the arm64 files from an Alpine Linux package
 there; without them it ends at once with `Error loading shared library`. When the editor server stops or starts, the
-app ends such a program that the last one left running, unless the extension started it to run on its own. This has
-not been tried on a device yet.
+app ends such a program that the last one left running, unless the extension started it to run on its own. The
+**OpenCode Panel** extension runs opencode 2.6.7 this way on a Galaxy Tab S8: set `opencui.binaryPath` to the full path
+of the arm64 musl build of `opencode`.
 
 **How to recognise it.** The extension is installed and enabled, its commands are
 missing from the Command Palette or do nothing when run, and the Problems panel

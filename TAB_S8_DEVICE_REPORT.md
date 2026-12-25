@@ -1,6 +1,6 @@
 # Báo cáo thử trên Galaxy Tab S8
 
-Thử đêm 25/12/2026 trên Galaxy Tab S8 (SM-X700, Android 16, 8 GB RAM) cắm cáp vào laptop, gói `com.vscodroid.debug`. Chỉ ghi điều đã thấy trên máy. Mục nào chưa thử thì ghi là chưa thử.
+Phần lớn được thử đêm 25/12/2026 trên Galaxy Tab S8 (SM-X700, Android 16, 8 GB RAM) cắm cáp vào laptop, gói `com.vscodroid.debug`. Chỉ ghi điều đã thấy trên máy. Mục nào chưa thử thì ghi là chưa thử.
 
 ## Tóm tắt
 
@@ -9,6 +9,25 @@ Thử đêm 25/12/2026 trên Galaxy Tab S8 (SM-X700, Android 16, 8 GB RAM) cắm
 - Đã sửa 21 lỗi hoặc chỗ bất tiện, liệt kê ở dưới kèm commit.
 - Build ESP32 từ đầu giảm từ 83 giây xuống 31 giây.
 - **Chưa nạp code vào mạch thật nào.** Đây là phần lớn nhất còn phải thử.
+
+## Cập nhật chiều 25/12: OpenCode, giữ máy thức, quay lại sau lúc rời ứng dụng
+
+Thử trên APK tối ưu của nhánh `tab-s8`, commit `ee6ad98b`, cài đè lúc 16h36. Dự án thử là một thư mục nhỏ của tôi, không phải dự án của bạn.
+
+| Việc | Kết quả |
+|------|---------|
+| OpenCode Panel 2.1.4 với opencode 2.6.7 | mở được, chat ở thanh bên như Claude Code |
+| Danh sách model | chỉ có `deepseek-v4.1-flash-free` và `hy4-flash-free` |
+| Giao sửa một hàm C rồi chạy `git diff --stat` | sửa đúng, hiện Keep và Undo trong tệp, hỏi phép trước từng lệnh. Chi phí mỗi lượt gọi là 0 |
+| RAM của opencode | 237 đến 258 MB (PSS), máy còn trống 2,0 GB |
+| Rời ứng dụng 5 phút 50 giây khi agent đang chạy một lệnh 6 phút | trang được giữ, lệnh chạy đủ, agent làm tiếp và ghi xong tệp. Trước đây trang bị tải lại và agent bị ngắt |
+| Tắt đột ngột máy chủ của trình soạn thảo | tự mở lại, opencode cũ bị tắt, cuộc trò chuyện còn nguyên |
+| Giữ máy thức khi agent làm việc | hệ thống ghi nhận từ lúc opencode khởi động |
+| Cho máy ngủ lại sau 10 phút | **hỏng ở bản này**: panel opencode để yên vẫn giữ máy thức |
+
+Lỗi cuối là do opencode lúc rảnh vẫn dùng CPU để dọn bộ nhớ, tới 32 nhịp mỗi 10 giây, trong khi ngưỡng là 20. Trả lời một câu hỏi thì tốn 70 đến 120, nên opencode giờ có ngưỡng riêng là 50. Claude Code để rảnh 10 phút không vượt quá 15 nên giữ ngưỡng cũ. Bản sửa này chưa thử trên máy.
+
+Chưa thử: tắt màn hình thật khi agent đang làm việc, và mức CPU lúc rảnh của Antigravity.
 
 ## Việc bạn phải tự làm
 

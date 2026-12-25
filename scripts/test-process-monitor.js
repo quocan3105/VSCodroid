@@ -520,14 +520,15 @@ function checkRecycledPidStartsFreshBaseline(baseTmp) {
  * null means the process is not there.
  *
  * NEGATIVE CONTROL: drop cutime and cstime from readCpuTimeWithChildren, drop
- * the walk over `children`, lower AGENT_WORK_TICKS to 4, or set `intervals` to 1,
- * and in each case the row that names it goes red.
+ * the walk over `children`, lower AGENT_WORK_TICKS to 4, empty AGENT_WORK_TICKS_OF,
+ * or set `intervals` to 1, and in each case the row that names it goes red.
  */
 function checkAgentWork(baseTmp) {
     const root = fs.mkdtempSync(path.join(baseTmp, 'agent-work-'));
     const HOME = `${FILES}/home`;
     const MUSL = ['/data/app/x/lib/arm64/libldmusl.so', '--preload=/x/libseccomp-shim.so', '--'];
     const CLAUDE = [...MUSL, `${HOME}/.local/bin/claude`, '--continue'];
+    const OPENCODE = [...MUSL, `${HOME}/.opencode/bin/opencode`, 'serve'];
     const BASH = ['/data/data/com.vscodroid/lib/arm64/libbash.so', '-c', 'make'];
     const ticks = monitor.AGENT_WORK_TICKS;
     const second = monitor.SCAN_INTERVAL_MS;
@@ -541,7 +542,7 @@ function checkAgentWork(baseTmp) {
         ['three idle agents side by side', {
             10: { argv: CLAUDE, cpu: ['500 100 0 0', '508 101 0 0'] },
             11: { argv: [LINKER, `${HOME}/.gemini/bin/agy`], cpu: ['500 100 0 0', '508 101 0 0'] },
-            12: { argv: [...MUSL, `${HOME}/.opencode/bin/opencode`, 'serve'], cpu: ['500 100 0 0', '508 101 0 0'] },
+            12: { argv: OPENCODE, cpu: ['500 100 0 0', '508 101 0 0'] },
         }, false],
         ['commands that came and went between the scans', { 10: { argv: CLAUDE, cpu: ['500 100 40 9', '503 101 60 19'] } }, true],
         ['a build two processes below it', {
@@ -567,7 +568,12 @@ function checkAgentWork(baseTmp) {
         }, false],
         ['Codex', { 10: { argv: [LINKER, `${HOME}/bin/codex`], cpu: ['500 100 0 0', '900 150 0 0'] } }, true],
         ['Antigravity\'s engine', { 10: { argv: [LINKER, `${HOME}/x/agy`, 'hub'], cpu: ['500 100 0 0', '900 150 0 0'] } }, true],
-        ['opencode', { 10: { argv: [...MUSL, `${HOME}/x/opencode`, 'serve'], cpu: ['500 100 0 0', '900 150 0 0'] } }, true],
+        ['opencode', { 10: { argv: OPENCODE, cpu: ['500 100 0 0', '900 150 0 0'] } }, true],
+        ['an idle opencode at its busiest', { 10: { argv: OPENCODE, cpu: ['500 100 0 0', '524 108 0 0'] } }, false],
+        ['an opencode answering a question', { 10: { argv: OPENCODE, cpu: ['500 100 0 0', '560 110 0 0'] } }, true],
+        ['a command below an idle opencode', {
+            10: still(OPENCODE), 11: { argv: BASH, ppid: 10, cpu: ['500 100 0 0', '520 105 0 0'] },
+        }, true],
         ['the Gemini CLI, a Node program', { 10: { argv: [NODE, `${HOME}/x/gemini.js`], cpu: ['500 100 0 0', '900 150 0 0'] } }, true],
         ['an idle agent after a scan that came ten intervals late', {
             10: { argv: CLAUDE, cpu: ['500 100 0 0', '530 110 0 0'] },

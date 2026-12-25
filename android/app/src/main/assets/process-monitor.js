@@ -223,15 +223,20 @@ const AGENT_PROGRAMS = ['claude', 'codex', 'agy', 'opencode', 'gemini'];
 // to stay above what an agent costs while it waits for the person, or an open
 // and forgotten panel would hold the device awake for good.
 //
-// Measured on a Galaxy Tab S8 with Claude Code 2.1.358, per 10 s: 3 to 4 ticks
-// idle, 8 while it waits for the first word of an answer, 11 to 12 while a slow
-// answer arrives. Reading files, editing and running commands cost far more. So
+// Measured on a Galaxy Tab S8 with Claude Code 2.1.358, per 10 s: 4 to 15 ticks
+// over ten idle minutes, 8 while it waits for the first word of an answer, 11 to
+// 12 while a slow answer arrives. Reading files, editing and running commands cost far more. So
 // waiting on the model is not seen as work, and does not have to be: sending the
 // question is, and the time NodeService adds covers the wait.
 //
 // Per process rather than for all of them together: several idle agents side by
 // side add up to more than this.
 const AGENT_WORK_TICKS = 20;
+
+// The same for an agent that rests less quietly. opencode 2.6.7 keeps tidying its
+// memory: 5 to 32 ticks per 10 s over ten idle minutes, against 70 to 120 for one
+// question without a tool. Below 32 its open panel holds the device awake for good.
+const AGENT_WORK_TICKS_OF = { opencode: 50 };
 
 let outputPath = '';
 let myUid = 0;
@@ -549,22 +554,22 @@ function classify(argv) {
     return 'unknown';
 }
 
-/** Whether this command line is one of AGENT_PROGRAMS, started by itself or through an interpreter. */
-function isAgent(argv) {
+/** Which of AGENT_PROGRAMS this command line is, started by itself or through an interpreter, if any. */
+function agentOf(argv) {
     const names = [programArguments(argv)[0], scriptArgument(argv)]
         .map((arg) => path.basename(arg || '').toLowerCase());
-    return AGENT_PROGRAMS.some((agent) => names.some((name) => namesProgram(name, agent)));
+    return AGENT_PROGRAMS.find((agent) => names.some((name) => namesProgram(name, agent)));
 }
 
 /**
  * Moves agentWorkAt to `now` when an agent, or anything an agent started, has
- * used AGENT_WORK_TICKS or more since the last scan.
+ * used its AGENT_WORK_TICKS or more since the last scan.
  *
- * `parents` is pid -> ppid of every process of this app, `agents` the pids that
- * are agents themselves.
+ * `parents` is pid -> ppid of every process of this app, `agents` is pid -> name
+ * of those that are agents themselves.
  */
 function trackAgentWork(parents, agents, now) {
-    const family = new Set(agents);
+    const family = new Set(agents.keys());
     const children = new Map();
     for (const [pid, ppid] of parents) {
         if (!children.has(ppid)) children.set(ppid, []);
@@ -584,7 +589,8 @@ function trackAgentWork(parents, agents, now) {
         // A pid not seen before, or one whose time went back and so is another
         // process now, has done all of its work since the last scan.
         const used = before === undefined || cpuTime < before ? cpuTime : cpuTime - before;
-        if (used >= AGENT_WORK_TICKS * intervals) agentWorkAt = now;
+        const bar = AGENT_WORK_TICKS_OF[agents.get(pid)] || AGENT_WORK_TICKS;
+        if (used >= bar * intervals) agentWorkAt = now;
     }
     agentCpu = readings;
     agentScanAt = now;
@@ -614,12 +620,13 @@ function scan() {
         // 2. Classify each process, this one included
         const tree = [];
         const activeLsPids = new Set();
-        const agents = [];
+        const agents = new Map();
 
         for (const [pid, info] of allProcs) {
             const cmdline = readCmdline(pid);
             if (!cmdline.length) continue;
-            if (isAgent(cmdline)) agents.push(pid);
+            const agent = agentOf(cmdline);
+            if (agent) agents.set(pid, agent);
 
             // This code runs inside the editor server (server-main.js), and
             // Android's per-UID phantom accounting counts every owned process,
@@ -747,7 +754,7 @@ function trackLangServer(pid, now) {
 // status bar extension decides from its own constant how old a snapshot may be
 // before it stops trusting it, and that bound only holds while this cadence
 // stays under it. Nothing on device reads it.
-module.exports = { start, stop, REH_ROOT, SCAN_INTERVAL_MS, AGENT_WORK_TICKS };
+module.exports = { start, stop, REH_ROOT, SCAN_INTERVAL_MS, AGENT_WORK_TICKS, AGENT_WORK_TICKS_OF };
 
 // Self-start when server.js preloads this file into the editor server it forks.
 // Running inside server-main.js keeps process snapshots alive when the
