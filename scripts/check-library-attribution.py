@@ -1033,6 +1033,13 @@ def offered_in(section):
     }
 
 
+# Entries whose only binaries scripts/slim-assets.py takes out of a build that nobody else gets.
+LEFT_OUT_OF_A_CUT_BUILD = {
+    "usr/lib/python*/site-packages/pip/_vendor/distlib/*",
+    "vscode-reh/node_modules/@vscode/ripgrep-universal/*",
+}
+
+
 def main():
     names = shipped()
     nest = nested()
@@ -1130,6 +1137,10 @@ def main():
     for_check += nested_entries
 
     stale = stale_patterns(nest)
+    if (ASSETS.parent / "assets-cut.txt").is_file():
+        # The build for one tablet (slim-assets.py) leaves these binaries out on purpose. Every
+        # file that is there is still held to the rest.
+        stale = [p for p in stale if p not in LEFT_OUT_OF_A_CUT_BUILD]
     if stale:
         print(f"FAIL {len(stale)} allowlist entr(ies) match nothing in a tree that "
               "has the subtree:", file=sys.stderr)
