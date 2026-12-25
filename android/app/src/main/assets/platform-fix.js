@@ -155,7 +155,7 @@ if (process.platform === 'android') {
   // Only a 64-bit ELF that asks for that linker (its PT_INTERP) and whose real
   // path is inside the data directory. The links under usr/bin end in the
   // native library directory, where a direct exec is allowed and keeps
-  // /proc/self/exe honest; a musl binary needs its own loader; a script has no
+  // /proc/self/exe honest; a musl binary needs its own loader, below; a script has no
   // interpreter entry at all. Left alone in a process that already has the
   // terminal's interceptor, which does this itself. The same for spawnSync and
   // execFileSync, and for a call that names the linker itself in front of the
@@ -168,9 +168,28 @@ if (process.platform === 'android') {
     try { APP_DATA = fs.realpathSync(process.env.TERMUX_APP__DATA_DIR); } catch (e) { /* not a directory: stays off */ }
   }
   var INTERCEPTED = /libtermux-exec/.test(process.env.LD_PRELOAD || '');
+  // A program built for Linux with musl (opencode's, which its chat panel starts with execFile and spawn) names a
+  // loader Android does not have. The app carries that loader for the Claude Code CLI, which claude-launch.c starts
+  // as `libldmusl.so --preload=<shim> -- <cli> <args>`, and a musl program in the app's storage is started the same
+  // way here, by the same rules as one built for Android. The shim answers the system calls Android refuses, and is
+  // named to the loader alone: in LD_PRELOAD every Bionic program below would load it and abort (see claude-launch.c).
+  //
+  // The libraries such a program needs beyond musl itself (libstdc++ and libgcc_s, for opencode) are not in the app.
+  // They are looked for in ~/.local/lib/musl, where the person puts them, and named to the loader as well:
+  // LD_LIBRARY_PATH holds the app's own libraries, which are Bionic's, a libgcc_s.so.1 among them, and musl's loader
+  // would take that one. The option replaces the variable for this program and leaves it as it is for what the
+  // program starts, whose environment is the call's own.
+  //
+  // Both files are beside Node in the native library directory, whose path changes with every install of the app.
+  // Without either the start is left as written, and fails with EACCES as it always did.
+  var MUSL_INTERPRETER = '/lib/ld-musl-aarch64.so.1';
+  var MUSL_LOADER = path.join(path.dirname(process.execPath), 'libldmusl.so');
+  var MUSL_SHIM = path.join(path.dirname(process.execPath), 'libseccomp-shim.so');
+
   // The person's home, read once. An extension in the shared host may reassign or delete HOME later, and where
   // ~/.gemini and the machine settings are must not follow it: the setting would no longer hold anything back.
   var HOME = process.env.HOME || null;
+  var MUSL_LIBRARIES = HOME ? path.join(HOME, '.local', 'lib', 'musl') : null;
 
   // A program started through the linker is also given the terminal's exec interceptor, and its own path. The
   // linker names itself as the program's path, so a program that finds its files from that path looks beside the
@@ -270,16 +289,17 @@ if (process.platform === 'android') {
     return null;
   }
 
-  function bionicInAppData(file) {
-    if (!APP_DATA || INTERCEPTED || !path.isAbsolute(file)) return false;
+  /** The PT_INTERP string of a program in the app's data directory, or null for anything a start leaves alone. */
+  function interpreterInAppData(file) {
+    if (!APP_DATA || INTERCEPTED || !path.isAbsolute(file)) return null;
     try {
       var real = fs.realpathSync(file);
-      if (real.indexOf(APP_DATA + '/') !== 0) return false;
+      if (real.indexOf(APP_DATA + '/') !== 0) return null;
       // O_NONBLOCK: a plain open of a FIFO waits for a writer.
       var fd = fs.openSync(real, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
-      try { return elfInterpreter(fd) === LINKER; } finally { fs.closeSync(fd); }
+      try { return elfInterpreter(fd); } finally { fs.closeSync(fd); }
     } catch (e) {
-      return false;
+      return null;
     }
   }
 
@@ -288,7 +308,7 @@ if (process.platform === 'android') {
 
   /**
    * The text of `file` when the open file is a regular one of at most `limit` bytes, else null; throws when it
-   * cannot be opened. O_NONBLOCK, and the open descriptor judged, as bionicInAppData opens a program: a FIFO put
+   * cannot be opened. O_NONBLOCK, and the open descriptor judged, as interpreterInAppData opens a program: a FIFO put
    * at the path, or a link to one, held a plain open until a writer came, and the thread that read it waited for good.
    */
   function regularFileText(file, limit, noFollow) {
@@ -328,10 +348,38 @@ if (process.platform === 'android') {
   }
 
   /**
+   * `tail`, what follows a call's argument list, without argv0 in its options. Node would hand argv0 to the loader
+   * as its own argv[0]. Neither loader passes it on: the program it starts is given its path there either way. The
+   * linker does not read it, so all it changed was the first word of the process in /proc, where the process monitor
+   * and endEarlierHub look for the linker; musl's loader reads it, and lists a program's libraries instead of
+   * starting it when the name ends in `ldd`. The options are the caller's, so they are copied.
+   */
+  function withoutArgv0(tail) {
+    if (!tail[0] || typeof tail[0] !== 'object') return tail;
+    tail = withOptions(tail, {});
+    delete tail[0].argv0;
+    return tail;
+  }
+
+  /** The call that starts the musl program `file` with `args`, or null without the loader and the shim it needs. */
+  function throughMuslLoader(file, args, tail) {
+    try {
+      if (!fs.statSync(MUSL_LOADER).isFile() || !fs.statSync(MUSL_SHIM).isFile()) return null;
+    } catch (e) {
+      return null;
+    }
+    var before = ['--preload=' + MUSL_SHIM];
+    if (MUSL_LIBRARIES) before.push('--library-path=' + MUSL_LIBRARIES);
+    // `--` ends the loader's own options, so the program is never read as one.
+    return [MUSL_LOADER, before.concat('--', file, args)].concat(withoutArgv0(tail));
+  }
+
+  /**
    * What follows `file` in a child_process call (an argument list, options and a
    * callback, whichever are given) as a call to `linker64 <file> <args>` with the
-   * interceptor and the program's own path in its options and no argv0, or null
-   * when the call is left alone. `change` may replace the argument list; `cwd` is where the call runs (cwdOf).
+   * interceptor and the program's own path in its options and no argv0, as a call to
+   * musl's loader for a musl program (throughMuslLoader), or null when the call is left
+   * alone. `change` may replace the argument list; `cwd` is where the call runs (cwdOf).
    */
   function throughLinker(file, rest, change, cwd) {
     if (typeof file !== 'string') return null;
@@ -340,18 +388,14 @@ if (process.platform === 'android') {
     var tail = rest.slice(listed ? 1 : 0);
     var options = tail[0];
     if (options && options.shell) return null;
-    if (!bionicInAppData(file)) return null;
+    var interpreter = interpreterInAppData(file);
     var args = Array.isArray(rest[0]) ? rest[0] : [];
+    if (interpreter === MUSL_INTERPRETER) return throughMuslLoader(file, args, tail);
+    if (interpreter !== LINKER) return null;
     // Not to a start that could reach ~/.gemini, the engine's own included (see ENGINE_SETTING).
     var env = geminiNamed([file].concat(args), options, false, cwd) ? null : interceptorEnv(options && options.env, file);
-    // Node would hand argv0 to the linker as its own argv[0], which the linker does not read: the program it starts
-    // is given its path there either way. All argv0 changed was the first word of the process in /proc, where the
-    // process monitor and endEarlierHub look for the linker, so a copy of the options goes without it.
-    if (env || (options !== null && typeof options === 'object')) {
-      tail = withOptions(tail, env ? { env: env } : {});
-      delete tail[0].argv0;
-    }
-    return [LINKER, [file].concat(change ? change(args) : args)].concat(tail);
+    if (env) tail = withOptions(tail, { env: env });
+    return [LINKER, [file].concat(change ? change(args) : args)].concat(withoutArgv0(tail));
   }
 
   // The Antigravity engine's page refuses to be framed by anything but a short
@@ -989,6 +1033,52 @@ if (process.platform === 'android') {
     });
   }
 
+  // A musl program an extension started is left running the same way. A language server ends when its input closes;
+  // `opencode serve` does not, so each restart of the editor server would leave one more of them, with the memory it
+  // holds. So one started with spawn is noted, in a file named by its pid that holds the program's path, and the
+  // editor server ends those still running when it starts and when it ends. A note is believed only while that pid
+  // still runs musl's loader on that path. A start with `detached` asks for a program that outlives the one that
+  // started it, so it is not noted.
+  var MUSL_NOTES = HOME ? path.join(HOME, '.vscodroid', 'musl-programs') : null;
+  var MUSL_NOTE_BYTES = 4096;
+
+  function endEarlierMusl() {
+    if (!MUSL_NOTES) return;
+    var names;
+    try { names = fs.readdirSync(MUSL_NOTES); } catch (e) { return; }
+    names.forEach(function (name) {
+      if (!/^[1-9]\d{0,9}$/.test(name) || name === '1') return;
+      var note = path.join(MUSL_NOTES, name);
+      try {
+        var file = regularFileText(note, MUSL_NOTE_BYTES, true);
+        var words = fs.readFileSync('/proc/' + name + '/cmdline', 'utf8').split('\0');
+        // The loader by its name alone: its directory is another one after the app was updated.
+        if (file && path.basename(words[0]) === path.basename(MUSL_LOADER) && words[words.indexOf('--') + 1] === file) {
+          process.kill(Number(name), 'SIGTERM');
+          // Kept, so the next start looks again at one that did not end.
+          return;
+        }
+      } catch (e) { /* no note, or that pid is gone */ }
+      try { fs.unlinkSync(note); } catch (e) { /* already removed */ }
+    });
+  }
+
+  /** Notes `child`, started by `call`, when that is a start through musl's loader. See MUSL_NOTES. */
+  function keepMuslNote(child, call) {
+    if (!MUSL_NOTES || call[0] !== MUSL_LOADER || !child || child.pid === undefined) return;
+    if (call[2] && call[2].detached) return;
+    var note = path.join(MUSL_NOTES, String(child.pid));
+    try {
+      fs.mkdirSync(MUSL_NOTES, { recursive: true, mode: 0o700 });
+      try { fs.unlinkSync(note); } catch (e) { /* no earlier program had this pid */ }
+      // `wx` makes the file or fails: it neither follows a link nor waits on a FIFO.
+      fs.writeFileSync(note, call[1][call[1].indexOf('--') + 1], { mode: 0o600, flag: 'wx' });
+    } catch (e) { return; }
+    child.once('exit', function () {
+      try { fs.unlinkSync(note); } catch (e) { /* already removed */ }
+    });
+  }
+
   // The extension host starts only when the page connects, which can be long
   // after the app restarted the server, so the server's own start ends an engine
   // the last one left behind as well. Only on the main thread of the editor
@@ -1005,19 +1095,23 @@ if (process.platform === 'android') {
     editorServer = !!process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(EDITOR_SERVER);
   } catch (e) { /* not a file, or no editor server here */ }
   if (require('worker_threads').isMainThread && editorServer) {
-    endEarlierHub();
+    var endEarlier = function () {
+      endEarlierHub();
+      endEarlierMusl();
+    };
+    endEarlier();
     // An engine the extension host started has no parent to wait for it once this process is gone. The app
     // stops the server with SIGTERM, which the server does not handle (it dies at once and runs no exit
     // handler), so the engine is ended here, and the signal is then given back to the process, which dies of
     // it as before. A server killed with SIGKILL reaches neither, and the next start ends the engine. A server
     // that exits by itself ends it in the exit handler.
     var onTerm = function () {
-      endEarlierHub();
+      endEarlier();
       process.removeListener('SIGTERM', onTerm);
       process.kill(process.pid, 'SIGTERM');
     };
     process.on('SIGTERM', onTerm);
-    process.on('exit', endEarlierHub);
+    process.on('exit', endEarlier);
   }
 
   var utilTypes = require('util').types;
@@ -1221,6 +1315,7 @@ if (process.platform === 'android') {
     var hub = gate.hub;
     if (hub) endEarlierHub();
     var started = realSpawn.apply(this, gate.call);
+    keepMuslNote(started, gate.call);
     if (hub && started && started.pid !== undefined) {
       try {
         relayHub(hub.front, hub.back, started);
