@@ -111,10 +111,21 @@ function capture(command, args, options) {
     });
 }
 
-/** What proot itself runs with. The terminal's exec interceptor would get between it and the kernel. */
-function hostEnv() {
+/**
+ * What proot itself runs with. The terminal's exec interceptor would get between it and the kernel.
+ *
+ * `links` is a folder for what hard links lead to. Android has none, and proot makes symbolic ones
+ * that name their place in full: a compiler unpacked in one folder, moved to another, and the first
+ * deleted, is left with links to nothing. In one folder that never moves they last. It belongs to
+ * whoever installs, so that it is deleted with what it holds and not with Debian.
+ */
+function hostEnv(links) {
     const env = { ...process.env };
     delete env.LD_PRELOAD;
+    if (links) {
+        fs.mkdirSync(links, { recursive: true, mode: 0o700 });
+        env.PROOT_L2S_DIR = links;
+    }
     const loader = native('libproot-loader.so');
     if (loader) env.PROOT_LOADER = loader;
     env.PROOT_TMP_DIR = path.join(base(), 'tmp');
@@ -229,15 +240,15 @@ function cleanEnv() {
     return [...own, '/usr/bin/env', '-i'];
 }
 
-/** Starts `command` inside and resolves with its exit code. */
-async function run(command, { cwd = process.cwd(), env = {}, stdio = 'inherit', onOutput } = {}) {
+/** Starts `command` inside and resolves with its exit code. `links`: see hostEnv. */
+async function run(command, { cwd = process.cwd(), env = {}, stdio = 'inherit', onOutput, links } = {}) {
     if (!fs.existsSync(path.join(rootfs(), 'usr/bin/env'))) {
         throw new Error('The Linux tools are not installed. Run: droidflash linux install platformio');
     }
     const inside = Object.entries(guestEnv(env)).map(([k, v]) => `${k}=${v}`);
     const args = [...(await prootArgs(cwd)), ...cleanEnv(), ...inside, ...command];
     return new Promise((resolve, reject) => {
-        const child = spawn(proot(), args, { cwd: fs.existsSync(cwd) ? cwd : '/', env: hostEnv(), stdio: onOutput ? ['ignore', 'pipe', 'pipe'] : stdio });
+        const child = spawn(proot(), args, { cwd: fs.existsSync(cwd) ? cwd : '/', env: hostEnv(links), stdio: onOutput ? ['ignore', 'pipe', 'pipe'] : stdio });
         if (onOutput) for (const s of [child.stdout, child.stderr]) s.on('data', (d) => onOutput(d.toString()));
         // Ctrl+C reaches the whole group from the terminal; proot ends its children, and then this.
         const wait = () => {};

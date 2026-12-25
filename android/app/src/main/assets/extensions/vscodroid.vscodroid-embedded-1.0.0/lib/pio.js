@@ -9,6 +9,7 @@
  * which is how its Upload and Monitor buttons come to work.
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const linux = require('./linux');
@@ -104,9 +105,12 @@ function prepare() {
     }
 }
 
+/** Runs a program of PlatformIO. What it installs stays in ~/.platformio, the targets of hard links too. */
+const inside = (command, options = {}) => linux.run(command, { ...options, links: path.join(process.env.PLATFORMIO_CORE_DIR || path.join(os.homedir(), '.platformio'), '.links') });
+
 async function output(command, cwd) {
     let text = '';
-    const code = await linux.run(command, { cwd, onOutput: (d) => { text += d; } });
+    const code = await inside(command, { cwd, onOutput: (d) => { text += d; } });
     return { code, text };
 }
 
@@ -155,7 +159,7 @@ function flashJob(build, settings) {
 function jobs() {
     const asked = Number(process.env.VSCODROID_PIO_JOBS);
     if (asked > 0) return asked;
-    const cores = require('os').availableParallelism();
+    const cores = os.availableParallelism();
     return Math.max(1, Math.min(4, Math.floor(cores / 2)));
 }
 
@@ -165,7 +169,7 @@ async function describe(dir, build) {
     if (!stale(dir, 'platformio.ini')) return;
     console.log(`\nWriting ${NAME}, for clangd`);
     const since = Date.now(), file = path.join(dir, NAME);
-    if (await linux.run(['pio', ...build, '-t', 'compiledb']) !== 0 || !fs.existsSync(file)) return;
+    if (await inside(['pio', ...build, '-t', 'compiledb']) !== 0 || !fs.existsSync(file)) return;
     await refresh(dir, since);
     // PlatformIO may have found nothing to change in it.
     fs.utimesSync(file, new Date(), new Date());
@@ -189,7 +193,7 @@ async function pio(args, tools) {
         // The first thing the extension runs, so a Python that an app update replaced is told again.
         if (args[0] === '--help') announce();
     }
-    if (command !== 'run') return linux.run(['pio', ...args]);
+    if (command !== 'run') return inside(['pio', ...args]);
 
     const targets = values(options, '-t', '--target');
     const board = targets.filter((t) => t === 'upload' || t === 'monitor' || t === 'nobuild');
@@ -200,7 +204,7 @@ async function pio(args, tools) {
 
     if (!targets.includes('nobuild') && (!board.length || others.length || targets.includes('upload'))) {
         const since = Date.now();
-        const code = await linux.run(['pio', ...build]);
+        const code = await inside(['pio', ...build]);
         if (code !== 0) return code;
         if (others.includes('compiledb')) await require('./clangd').refresh(dir, since);
     }
