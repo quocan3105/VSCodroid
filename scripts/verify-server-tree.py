@@ -948,7 +948,13 @@ def copilot_only(copilot_root):
 
 def main(tree, without_copilot=False):
     check_language_detection(tree)
+    # slim-assets.py leaves this copy out: lib/arm64-v8a/libripgrep.so is the same program, and
+    # FirstRunSetup links it into place. The jniLibs gates ask for that one.
+    cut = (tree.parent.parent / "assets-cut.txt").is_file()
     for rel in BASE_REQUIRED:
+        if cut and rel.endswith("/bin/linux-arm64/rg"):
+            print(f"  note    {rel} is left out of this build")
+            continue
         found = present(tree / rel, rel)
         if found is not None:
             check(found, rel)

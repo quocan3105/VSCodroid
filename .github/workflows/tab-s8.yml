@@ -93,6 +93,8 @@ jobs:
           key: tab-s8-signing-key
 
       - name: Build
+        env:
+          VSCODROID_SLIM: "1"
         run: bash scripts/build-all.sh
 
       - name: Upload the APK
@@ -102,8 +104,9 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
 
-      # The same app without the debugger in it and shrunk by R8. A package of its own, so it
-      # stands beside the one above and beside the one from Play.
+      # The same app without the debugger in it and shrunk by R8: a third smaller, and quicker. It has
+      # the name and the key of the one above, so either is installed over the other and the projects
+      # stay. The one above is for looking into (adb run-as), this one is for use.
       - name: Build the optimised APK
         working-directory: android
         env:
@@ -112,7 +115,7 @@ jobs:
           VSCODROID_KEY_PASSWORD: android
         run: |
           VSCODROID_KEYSTORE_FILE="$HOME/.android/debug.keystore" \
-            ./gradlew assembleRelease -Pvscodroid.applicationIdSuffix=.tabs8
+            ./gradlew assembleRelease -Pvscodroid.applicationIdSuffix=.debug
 
       - name: Upload the optimised APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

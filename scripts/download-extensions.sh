@@ -69,6 +69,9 @@ apply_tree_rewrites() {
 # editor cover what this app needs, and GitLens is 22 MB plus a walkthrough and
 # a welcome view on first run. Anyone who wants it can install it from Open VSX.
 #
+# Tailwind CSS IntelliSense is absent from this branch: 7 MB for web pages, on a tablet for
+# microcontrollers. It is on Open VSX as well.
+#
 # The digest after the "#" is the sha256 of the VSIX that pin resolves to,
 # recorded here rather than taken from the registry. Open VSX serves the bytes
 # and the files.sha256 beside them from one host under one path prefix, so on
@@ -86,7 +89,6 @@ EXTENSIONS=(
     "esbenp.prettier-vscode@12.4.0#fb730ea4306d09cdc0a3aaa9e9baae28058cc97a4fbfce8b056b377a0639a9fe"
     "ms-python.python@2026.4.0#232aeafb01f069824fdd92d3e628c1c442bbcfa1d3cc945ff97076340bb2b4a6"
     "dbaeumer.vscode-eslint@3.0.34#ca5334d46f6a39079e751ef4601bfc9f86bc3a46483e87291ec609239d161308"
-    "bradlc.vscode-tailwindcss@0.16.0#3fd7ceb8b20a88d1df01c3c95f240e7b3db14fd66b8f003c1d686790608d1942"
 )
 
 OPENVSX_API="https://open-vsx.org/api"
