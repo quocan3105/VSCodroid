@@ -185,8 +185,12 @@ class ConnectionCookieTest {
         every { SystemClock.elapsedRealtime() } returns 1_000L + 7L * 24 * 3600 * 1000
         val page = mockk<android.webkit.WebView>(relaxed = true)
         every { page.reload() } answers { order += "reload" }
+        every { page.evaluateJavascript(any(), any()) } answers {
+            secondArg<android.webkit.ValueCallback<String>>().onReceiveValue("\"lost\"")
+        }
         screen.webView = page
         every { screen["handleResumeFromBackground"]() } answers { callOriginal() }
+        every { screen["reloadUnlessConnected"](any<Long>(), any<Int>()) } answers { callOriginal() }
 
         MainActivity::class.java.getDeclaredMethod("handleResumeFromBackground")
             .apply { isAccessible = true }.invoke(screen)

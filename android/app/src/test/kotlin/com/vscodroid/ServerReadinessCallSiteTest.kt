@@ -3,6 +3,7 @@ package com.vscodroid
 import android.content.Context
 import android.net.Uri
 import android.os.SystemClock
+import android.webkit.ValueCallback
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -35,6 +36,16 @@ class ServerReadinessCallSiteTest {
     private val events = mutableListOf<String>()
     private var now = 400_000L
 
+    /** What the page says to each question whether its connection is alive; null is a page that never answers. */
+    private val pageAnswers = ArrayDeque<String?>()
+    private val delayed = mutableListOf<Pair<Long, Runnable>>()
+
+    private fun runDelayed(ms: Long) {
+        val due = delayed.filter { it.first == ms }
+        delayed.removeAll(due)
+        due.forEach { it.second.run() }
+    }
+
     private fun field(name: String) =
         MainActivity::class.java.getDeclaredField(name).apply { isAccessible = true }
 
@@ -50,6 +61,8 @@ class ServerReadinessCallSiteTest {
     @BeforeEach
     fun setUp() {
         events.clear()
+        pageAnswers.clear()
+        delayed.clear()
         now = 400_000L
         AuthTabWindow.beginPage()
         mockEditorGateway().bind(13337)
@@ -80,6 +93,16 @@ class ServerReadinessCallSiteTest {
         every { activity["showServerGaveUpWithLog"]() } answers { events += "gave-up" }
         every { activity["checkConnectionHealth"](any<Long>()) } answers { events += "probe" }
         every { webView.reload() } answers { events += "reload" }
+        every { activity["reloadUnlessConnected"](any<Long>(), any<Int>()) } answers { callOriginal() }
+        // A page without the hook, unless the test says otherwise: the one that is reloaded at once.
+        every { webView.evaluateJavascript(match { it.contains("__vscodroidConnection") }, any()) } answers {
+            val answer = if (pageAnswers.isEmpty()) "\"none\"" else pageAnswers.removeFirst()
+            if (answer != null) secondArg<ValueCallback<String>>().onReceiveValue(answer)
+        }
+        every { webView.postDelayed(any(), any()) } answers {
+            delayed += secondArg<Long>() to firstArg<Runnable>()
+            true
+        }
         every { activity["signInIsPending"]() } answers { callOriginal() }
         every { activity["fileChooserIsPending"]() } answers { callOriginal() }
         every { activity["savePickerIsPending"]() } answers { callOriginal() }
@@ -135,6 +158,63 @@ class ServerReadinessCallSiteTest {
         resume()
         assertEquals(listOf("reload"), events)
         assertEquals(0L, backgroundedAt())
+    }
+
+    @Test
+    fun `a long background keeps a page whose connection is alive`() {
+        pageAnswers += "\"alive\""
+        resume()
+        runDelayed(CONNECTION_ANSWER_MS)
+        assertEquals(emptyList<String>(), events)
+
+        // And the absence is settled: a short one after it asks nothing.
+        setField("backgroundedAt", now)
+        now += 10_000L
+        runReal("handleResumeFromBackground")
+        assertEquals(emptyList<String>(), events)
+    }
+
+    @Test
+    fun `a page still waiting for its connection is asked again and kept once it is alive`() {
+        pageAnswers += listOf("\"wait\"", "\"wait\"", "\"alive\"")
+        resume()
+        repeat(CONNECTION_ASKS) { runDelayed(CONNECTION_ASK_EVERY_MS) }
+        runDelayed(CONNECTION_ANSWER_MS)
+        assertEquals(emptyList<String>(), events)
+        assertTrue(pageAnswers.isEmpty(), "the page was not asked again: $pageAnswers")
+    }
+
+    @Test
+    fun `a page that waits through every question is reloaded once`() {
+        repeat(CONNECTION_ASKS) { pageAnswers += "\"wait\"" }
+        resume()
+        repeat(CONNECTION_ASKS - 2) { runDelayed(CONNECTION_ASK_EVERY_MS) }
+        assertEquals(emptyList<String>(), events)
+        runDelayed(CONNECTION_ASK_EVERY_MS)
+        runDelayed(CONNECTION_ANSWER_MS)
+        assertEquals(listOf("reload"), events)
+    }
+
+    @Test
+    fun `a page that never answers is reloaded when its time is up`() {
+        pageAnswers += null
+        resume()
+        assertEquals(emptyList<String>(), events)
+        runDelayed(CONNECTION_ANSWER_MS)
+        assertEquals(listOf("reload"), events)
+    }
+
+    @Test
+    fun `an absence left unanswered is judged by the next return, however short`() {
+        pageAnswers += null
+        resume()
+        setField("backgroundedAt", now)
+        runDelayed(CONNECTION_ANSWER_MS)
+        assertEquals(emptyList<String>(), events, "a page the user had left again was reloaded")
+
+        now += 10_000L
+        runReal("handleResumeFromBackground")
+        assertEquals(listOf("reload"), events)
     }
 
     @Test

@@ -77,7 +77,7 @@ class AppNavigationMarkingTest {
     fun `explicit page replacements mark themselves first`() {
         val sites = sitesLoading(mainActivityFiles(), NAVIGATION)
             .filterNot { (declaration, _) ->
-                declaration.endsWith("fun handleResumeFromBackground(") ||
+                declaration.endsWith("fun reloadUnlessConnected(") ||
                     declaration.endsWith("fun MainActivity.reloadIfOpenPageAsks(")
             }
 
@@ -109,9 +109,13 @@ class AppNavigationMarkingTest {
 
     @Test
     fun `automatic background recovery leaves an unsaved-work veto unmarked`() {
-        val body = SourceScan.body(mainActivity(), "private fun handleResumeFromBackground(")
-        assertTrue(body.contains("webView?.reload()"))
-        assertFalse(body.contains("markAppNavigation()"))
+        val source = mainActivity()
+        val resume = SourceScan.body(source, "private fun handleResumeFromBackground(")
+        assertTrue(resume.contains("reloadUnlessConnected("))
+        assertFalse(resume.contains("markAppNavigation()"))
+        val reload = SourceScan.body(source, "private fun reloadUnlessConnected(")
+        assertTrue(reload.contains("wv.reload()"))
+        assertFalse(reload.contains("markAppNavigation()"))
     }
 
     /**
