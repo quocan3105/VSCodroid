@@ -229,7 +229,40 @@ def slim(data):
 
 # ------------------------------------------------------------------ the library around it
 
-def rewrite(elf):
+def sections_of(elf):
+    """The section headers, each a list of its ten fields."""
+    offset, = struct.unpack_from("<Q", elf, 40)
+    size, count = struct.unpack_from("<HH", elf, 58)
+    if count and size != 64 or offset + 64 * count > len(elf):
+        raise Refused("its section headers are not where the header says")
+    return [list(struct.unpack_from("<IIQQQQIIQQ", elf, offset + 64 * i)) for i in range(count)]
+
+
+def check_loads(elf):
+    """Refuse what Android's linker refuses. It loads by segments like any other, but from API 26 it
+    asks for the sections too: without them the server ends in `has invalid e_shstrndx`."""
+    phoff, = struct.unpack_from("<Q", elf, 32)
+    size, count = struct.unpack_from("<HH", elf, 54)
+    heads = [struct.unpack_from("<IIQQQQQQ", elf, phoff + size * i) for i in range(count)]
+    dynamic = next(h for h in heads if h[0] == 2)
+    sections = sections_of(elf)
+    names, = struct.unpack_from("<H", elf, 62)
+    if not 0 < names < len(sections):
+        raise Refused("no names of sections, which Android's linker asks for")
+    found = [s for s in sections if s[1] == 6]
+    if len(found) != 1 or (found[0][4], found[0][5]) != (dynamic[2], dynamic[5]):
+        raise Refused("no .dynamic section where the segment is, which Android's linker asks for")
+    if found[0][6] >= len(sections) or sections[found[0][6]][1] != 3:
+        raise Refused("no strings that belong to .dynamic, which Android's linker asks for")
+    for start, length in [(h[2], h[5]) for h in heads if h[0] == 1] + [(s[4], s[5]) for s in sections if s[1] != 8]:
+        if start + length > len(elf):
+            raise Refused("a part of it is behind the end of the file")
+    for h in heads:
+        if h[0] == 1 and (h[3] - h[2]) % h[7]:
+            raise Refused("a segment cannot be mapped where it belongs")
+
+
+def rewrite(elf, slim=slim):
     """The library with `slim(data)`, or None where that was done before."""
     if elf[:6] != b"\x7fELF\x02\x01":
         raise Refused("this is no 64-bit little-endian ELF file")
@@ -271,10 +304,54 @@ def rewrite(elf):
             h[2] += moved - old
         struct.pack_into("<IIQQQQQQ", out, phoff + size * i, *h)
     struct.pack_into("<Q", out, where + 16, len(data))
-    # The sections, which only a linker reads, are gone.
-    struct.pack_into("<Q", out, 40, 0)
-    struct.pack_into("<HHH", out, 58, 64, 0, 0)
+    sections = sections_of(elf)
+    for s in sections:
+        if s[1] == 0:
+            continue
+        if not s[2] & 2:  # Not in memory: the names, and the compiler's comment.
+            body = elf[s[4]:s[4] + s[5]]
+            s[4] = len(out)
+            out += body
+        elif s[3] >= loads[1][3]:
+            s[4] += moved - old
+        elif s[3] <= start < s[3] + s[5]:
+            s[5] = start + len(data) - s[3]
+        elif s[3] >= start + length:  # An empty one behind the data.
+            s[3] = s[4] = start + len(data)
+    out += b"\0" * (-len(out) % 8)
+    struct.pack_into("<Q", out, 40, len(out))
+    for s in sections:
+        out += struct.pack("<IIQQQQIIQQ", *s)
+    check_loads(out)
     return bytes(out), before, after
+
+
+def small_library(data):
+    """A library of data as the linker of the NDK lays it out, small enough to look at."""
+    names = b"\0.dynsym\0.dynstr\0.rodata\0.text\0.dynamic\0.shstrtab\0"
+    strings = b"\0icudt79_dat\0"
+    symbols, start = 64 + 56 * 3, 0x200
+    text = symbols + 48
+    end = start + len(data)
+    tags = struct.pack("<QQQQQQ", 5, text, 6, symbols, 0, 0)
+    out = bytearray(b"\x7fELF\x02\x01\x01".ljust(16, b"\0"))
+    after = end + len(tags) + len(names)
+    after += -after % 8
+    out += struct.pack("<HHIQQQIHHHHHH", 3, 183, 1, 0, 64, after, 0, 64, 56, 3, 64, 7, 6)
+    out += struct.pack("<IIQQQQQQ", 1, 4, 0, 0, 0, end, end, 0x4000)
+    out += struct.pack("<IIQQQQQQ", 1, 6, end, end + 0x4000, end + 0x4000, len(tags), len(tags), 0x4000)
+    out += struct.pack("<IIQQQQQQ", 2, 6, end, end + 0x4000, end + 0x4000, len(tags), len(tags), 8)
+    out += b"\0" * 24 + struct.pack("<IBBHQQ", 1, 0x11, 0, 3, start, len(data)) + strings
+    out = out.ljust(start, b"\0") + data + tags + names
+    out = out.ljust(after, b"\0") + b"\0" * 64
+    for name, kind, flags, address, offset, length, link in (
+        (b".dynsym", 11, 2, symbols, symbols, 48, 2), (b".dynstr", 3, 2, text, text, len(strings), 0),
+        (b".rodata", 1, 2, start, start, len(data), 0), (b".text", 1, 6, end, end, 0, 0),
+        (b".dynamic", 6, 3, end + 0x4000, end, len(tags), 2),
+        (b".shstrtab", 3, 0, 0, end + len(tags), len(names), 0),
+    ):
+        out += struct.pack("<IIQQQQIIQQ", names.index(name), kind, flags, address, offset, length, link, 0, 1, 0)
+    return bytes(out)
 
 
 def self_test():
@@ -291,7 +368,24 @@ def self_test():
         except Refused:
             continue
         raise AssertionError("this is no library of ICU")
-    print("ok: the package is read back as it was written, and what is none is refused")
+    library = small_library(b"0123456789abcdef" * 4096)
+    check_loads(library)
+    cut, _, _ = rewrite(library, lambda data: (data[:4096], 2, 1))
+    old, new = sections_of(library), sections_of(cut)
+    assert [s[:3] for s in old] == [s[:3] for s in new] and new[3][5] == 4096 and len(cut) < len(library)
+    for i in (1, 2, 5, 6):  # Nothing but the data is another; only its symbol says how long it is.
+        was, now = (e[s[i][4]:s[i][4] + s[i][5]] for e, s in ((library, old), (cut, new)))
+        assert was[:40] == now[:40] and (i == 1 or was == now)
+    assert new[5][3] == old[5][3], "the dynamic section stays where it is in memory"
+    for offset, form, value in ((62, "<H", 0), (60, "<H", 0), (40, "<Q", 0)):
+        bad = bytearray(cut)
+        struct.pack_into(form, bad, offset, value)
+        try:
+            check_loads(bad)
+        except Refused:
+            continue
+        raise AssertionError("Android's linker does not load this")
+    print("ok: the package is read back as it was written, the library around it loads, and what is none is refused")
 
 
 def main():
