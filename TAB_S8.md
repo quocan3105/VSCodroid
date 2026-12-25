@@ -79,7 +79,7 @@ Lúc build máy còn trống ít nhất 1.543 MB. Tắt hai extension Claude Cod
 | Giọng đọc mẫu của Copilot | 1,8 | Nghe thử giọng |
 | Source map, khai báo kiểu, bản cho trình duyệt, `get-pip.py` | 5,0 | Không mất gì khi dùng |
 
-Trên máy, phần nặng nhất không phải ứng dụng: sáng 25/12 VSCodroid chiếm 14,5 GB, trong đó PlatformIO 11,4 GB (gói biên dịch 8,4 GB, file nén đã giải 2,1 GB). Từ bản này, build xong thì file nén đã giải tự xóa. Muốn bỏ bớt trình biên dịch: cài tiện ích TabCode rồi chạy lệnh **Arduino: Giải phóng dung lượng**, nó tính cả gói của PlatformIO; gói nào dự án cần thì PlatformIO tự tải lại.
+Trên máy, phần nặng nhất không phải ứng dụng: sáng 25/12 VSCodroid chiếm 14,5 GB, trong đó PlatformIO 10,9 GB (gói biên dịch 8,4 GB, file nén đã giải 2,1 GB). Từ bản này, build xong thì file nén đã giải tự xóa. Muốn bỏ bớt trình biên dịch: cài tiện ích TabCode rồi chạy lệnh **Arduino: Giải phóng dung lượng**, nó tính cả gói của PlatformIO; gói nào dự án cần thì PlatformIO tự tải lại.
 
 Phần dữ liệu ngôn ngữ đã so với bản đầy đủ trong ICU 79 thật: ngày giờ, số, tiền, sắp xếp, bảng mã ở tiếng Anh và tiếng Việt giống hệt.
 
