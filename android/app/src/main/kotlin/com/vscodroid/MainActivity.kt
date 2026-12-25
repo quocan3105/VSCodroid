@@ -184,6 +184,9 @@ class MainActivity : AppCompatActivity(), BlockingNoticeHost {
     @JvmField
     internal var serverPort = 0
     private var backgroundedAt = 0L
+
+    /** A long absence whose page has neither been seen alive nor reloaded yet; the next return judges it again. */
+    private var unprovenAbsenceMs = 0L
     private var bridgeInitialized = false
 
     /**
@@ -1792,7 +1795,8 @@ class MainActivity : AppCompatActivity(), BlockingNoticeHost {
      *   whatever the absence
      * - >5 min background with a sign-in in flight: health check instead of the
      *   forced reload
-     * - >5 min background: force reload (stale state almost certain)
+     * - >5 min background: reload, unless the page shows that its connection is
+     *   alive ([reloadUnlessConnected]); a reload ends every extension
      * - >1 min background: run JS health check, reload only if broken
      * - <1 min: no action needed (WebSocket survives short pauses)
      *
@@ -1828,7 +1832,7 @@ class MainActivity : AppCompatActivity(), BlockingNoticeHost {
         // that has lapsed. Rewritten here, it also starts its week again.
         applyConnectionToken(serverPort)
 
-        val bgMs = SystemClock.elapsedRealtime() - ts
+        val bgMs = maxOf(SystemClock.elapsedRealtime() - ts, unprovenAbsenceMs)
         when (resumeAction(bgMs, signInIsPending(), fileChooserIsPending(), savePickerIsPending())) {
             ResumeAction.RELOAD -> {
                 val currentUrl = webView?.url
@@ -1844,8 +1848,9 @@ class MainActivity : AppCompatActivity(), BlockingNoticeHost {
                         recoveryUnmarkedLoadPending = false
                     }
                 } else {
-                    Logger.i(tag, "Reloading after ${bgMs / 1000}s in background")
-                    // reload(), not a rebuilt URL. The WebView URL is the only
+                    // Asked first, because the reload ends the extension host and whatever an
+                    // extension was doing in it. What reloads, when it does, is reload(), not a
+                    // rebuilt URL. The WebView URL is the only
                     // truthful record of what is open, and rebuilding reads only
                     // `folder` back out of it, so a multi-root workspace
                     // (`?workspace=<file>`) or a closed folder (`?ew=true`), both of
@@ -1864,12 +1869,50 @@ class MainActivity : AppCompatActivity(), BlockingNoticeHost {
                     // rebuilds the URL with it, so the cookie this reload sends
                     // already holds the live one.
                     // Automatic recovery leaves an unsaved-work veto to the user.
-                    webView?.reload()
+                    unprovenAbsenceMs = bgMs
+                    reloadUnlessConnected(bgMs)
                 }
             }
             ResumeAction.PROBE_CONNECTION -> checkConnectionHealth(bgMs)
             ResumeAction.NOTHING -> Unit
         }
+    }
+
+    /**
+     * Reloads the page after a long absence, unless it answers that its connection is alive
+     * ([connectionVerdict]).
+     *
+     * Each question is given [CONNECTION_ANSWER_MS]: a renderer that hangs never calls back, and that page is
+     * the one the reload is for. Nothing is done to a page that was replaced meanwhile, while the server
+     * restarts (onServerReady loads the page then), or once the user has left again or a sign-in or picker
+     * has come up. The last two leave [unprovenAbsenceMs] set, so the next return asks again.
+     */
+    private fun reloadUnlessConnected(bgMs: Long, attempt: Int = 1) {
+        val wv = webView ?: return
+        var answered = false
+        fun decide(answer: String?) {
+            if (answered) return
+            answered = true
+            if (wv !== webView || backgroundedAt != 0L || nodeService?.isServerReady() != true) return
+            when (connectionVerdict(answer, attempt)) {
+                ConnectionVerdict.KEEP -> {
+                    unprovenAbsenceMs = 0
+                    Logger.i(tag, "Kept the page after ${bgMs / 1000}s in background: its connection is alive")
+                }
+                ConnectionVerdict.ASK_AGAIN ->
+                    wv.postDelayed({
+                        if (wv === webView && backgroundedAt == 0L) reloadUnlessConnected(bgMs, attempt + 1)
+                    }, CONNECTION_ASK_EVERY_MS)
+                ConnectionVerdict.RELOAD -> {
+                    if (signInIsPending() || fileChooserIsPending() || savePickerIsPending()) return
+                    unprovenAbsenceMs = 0
+                    Logger.i(tag, "Reloading after ${bgMs / 1000}s in background (page answered $answer)")
+                    wv.reload()
+                }
+            }
+        }
+        wv.evaluateJavascript(connectionAliveProbe(first = attempt == 1)) { decide(it) }
+        wv.postDelayed({ decide(null) }, CONNECTION_ANSWER_MS)
     }
 
     /**
@@ -1945,8 +1988,8 @@ class MainActivity : AppCompatActivity(), BlockingNoticeHost {
      * happens at `onPageFinished`, long after the workbench has opened its own.
      *
      * What that leaves uncovered is a reconnection dialog raised between one and
-     * five minutes of background. Above five minutes [handleResumeFromBackground]
-     * reloads unconditionally and the question does not arise; below it, the
+     * five minutes of background. Above five minutes [reloadUnlessConnected]
+     * reloads a page whose sockets are not speaking; below it, the
      * dialog carries its own control and the user can act on it. IndexedDB is
      * the failure with no visible affordance, which is why it is the one worth
      * probing for.
@@ -1972,6 +2015,7 @@ class MainActivity : AppCompatActivity(), BlockingNoticeHost {
             // page posts to is there only in those. The view recreateWebView
             // builds comes through here as well.
             addUiScaleScript(wv)
+            addConnectionWatchScript(wv)
             addPlainTextPageScript(wv)
             addPageColorListener(wv, { serverPort }, ::showPageColor)
             dropCacheLeftByEarlierBuild(wv)

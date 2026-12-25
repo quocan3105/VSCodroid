@@ -560,6 +560,7 @@ jobs:
           node scripts/test-server-startup.js
           node scripts/test-ui-scale.js
           node scripts/test-plain-text-page.js
+          node scripts/test-connection-watch.js
           node scripts/test-download-capture.js
           node scripts/test-arrow-edge-guard.js
           node scripts/test-modifier-release.js

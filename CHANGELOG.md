@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Coming back after more than five minutes in another app, or with the screen off, no longer restarts every extension while the editor is still connected: an agent at work on the project goes on. A page that lost its connection is reloaded as before.
 - Shortcuts such as Ctrl+P and Ctrl+A, and F1, Esc and Tab, work from keys that come without a scan code, as those of an on-screen keyboard with a Ctrl key or of a remote control do.
 - `git submodule`, `git mergetool` and `git filter-branch` no longer print `'sh-i18n--envsubst' is not a git command`, and their messages are no longer empty.
 

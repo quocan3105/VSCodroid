@@ -35,6 +35,7 @@ const SCRIPT_PRODUCERS = new Set([
     'connectionHealthProbe',
     'uiScaleScript',
     'plainTextPageScript',
+    'connectionWatchScript',
 ]);
 
 function walkKotlinFiles(dir) {
@@ -267,8 +268,8 @@ const scriptsToParse = [
 ];
 assert.strictEqual(
     scriptsToParse.length,
-    27,
-    `expected 27 total page scripts to parse, found ${scriptsToParse.length}`,
+    28,
+    `expected 28 total page scripts to parse, found ${scriptsToParse.length}`,
 );
 
 // Rule 4: every non-HTML raw string across the MainActivity modules must be covered by scriptsToParse,
@@ -285,8 +286,8 @@ const parsedLocations = new Set(scriptsToParse.map((r) => `${r.rel}:${r.line}`))
 const mainActivityRawStrings = allRawStrings.filter((r) => MAIN_ACTIVITY_FILES.has(path.basename(r.rel)));
 assert.strictEqual(
     mainActivityRawStrings.length,
-    25,
-    `expected 25 total raw strings across MainActivity modules, found ${mainActivityRawStrings.length}`,
+    26,
+    `expected 26 total raw strings across MainActivity modules, found ${mainActivityRawStrings.length}`,
 );
 const mainActivityHtmlDocs = mainActivityRawStrings.filter((r) =>
     /^\s*<(?:html|div)\b/i.test(r.body),

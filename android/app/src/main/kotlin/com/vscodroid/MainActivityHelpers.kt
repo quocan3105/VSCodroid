@@ -37,8 +37,16 @@ import androidx.core.content.edit
 /** Run health check if backgrounded longer than this. */
 internal const val HEALTH_CHECK_THRESHOLD_MS = 60_000L   // 1 minute
 
-/** Force page reload if backgrounded longer than this. */
+/** Reload the page if backgrounded longer than this, unless its connection is seen to be alive. */
 internal const val FORCE_RELOAD_THRESHOLD_MS = 300_000L  // 5 minutes
+
+/** How often the page is asked, [CONNECTION_ASK_EVERY_MS] apart, before it is reloaded; see [connectionVerdict]. */
+internal const val CONNECTION_ASKS = 8
+
+internal const val CONNECTION_ASK_EVERY_MS = 1_000L
+
+/** How long one answer may take. A page that does not answer at all is reloaded, as every page was before it was asked. */
+internal const val CONNECTION_ANSWER_MS = 3_000L
 
 // Severities a trim level maps to. Only the log line carries the word; the page
 // is handed the raw trim level, and only when it maps above none. Words rather
@@ -544,7 +552,7 @@ internal enum class ResumeAction {
     /** Long enough that the connection may be dead. Ask, reload only if it is. */
     PROBE_CONNECTION,
 
-    /** Long enough that stale state is near certain. Reload unconditionally. */
+    /** Long enough that the server may have given the page up. Reload unless [connectionVerdict] keeps the page. */
     RELOAD,
 }
 
@@ -1033,6 +1041,103 @@ internal fun connectionHealthProbe(): String =
         }
         return 'ok';
     })()
+    """.trimIndent()
+
+/** What the page's answer about its connection means for a reload that is due. */
+internal enum class ConnectionVerdict { KEEP, ASK_AGAIN, RELOAD }
+
+/**
+ * Whether a page that was away past [FORCE_RELOAD_THRESHOLD_MS] is kept, from its [answer] to
+ * [connectionAliveProbe] as `evaluateJavascript` hands it over and the number of the [attempt], from 1.
+ *
+ * The reload ends the extension host, and with it whatever an extension was in the middle of: an agent
+ * at work on the project is cut off because its user looked at another app for six minutes. The foreground
+ * service keeps the server running and the WebView is never paused, so the page's sockets usually live
+ * through the absence. Such a page has nothing to recover from.
+ *
+ * Only the answer that says so keeps the page. A page still waiting is asked again, since a socket that
+ * died is opened anew by the workbench within seconds and the server speaks on each every five seconds.
+ * Everything else reloads, as before: no answer, a WebView that could not run [connectionWatchScript], and a
+ * page that has waited through every attempt.
+ */
+internal fun connectionVerdict(answer: String?, attempt: Int): ConnectionVerdict = when {
+    answer == "\"alive\"" -> ConnectionVerdict.KEEP
+    answer == "\"wait\"" && attempt < CONNECTION_ASKS -> ConnectionVerdict.ASK_AGAIN
+    else -> ConnectionVerdict.RELOAD
+}
+
+/** Asks the hook [connectionWatchScript] leaves in the page; `"none"` where there is no hook. */
+internal fun connectionAliveProbe(first: Boolean): String =
+    "window.__vscodroidConnection ? window.__vscodroidConnection($first) : 'none'"
+
+/** Adds [connectionWatchScript] to every page that starts loading in [webView] after this. */
+internal fun addConnectionWatchScript(webView: WebView) {
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+        try {
+            WebViewCompat.addDocumentStartJavaScript(webView, connectionWatchScript(), setOf("*"))
+        } catch (e: RuntimeException) {
+            // Without it a long absence ends in a reload, as it did before.
+            Logger.w("MainActivity", "Could not add the connection watch script: ${e.message}")
+        }
+    }
+}
+
+/**
+ * The document-start script that knows whether the workbench is still connected.
+ *
+ * It has to be there before the workbench opens its sockets, which is why it is not part of
+ * [connectionHealthProbe]. Added for every origin and stopping at once outside the workbench page, for the
+ * reasons [addUiScaleScript] gives.
+ *
+ * Two sockets, because that is what a connected workbench holds: its own to the server, and the extension
+ * host's. Each carries a keepalive from the other end every five seconds (`KeepAliveSendTime` in VS Code's
+ * ipc.net.ts), so one that is open and has been quiet for longer than two of them is not taken for alive.
+ * IndexedDB is asked as well, on the first question of each round: a page that lost it needs the reload
+ * whatever its sockets do.
+ */
+internal fun connectionWatchScript(): String =
+    """
+    (function() {
+        if (window.top !== window || location.pathname !== '/' ||
+            location.protocol !== 'http:' || location.hostname !== '127.0.0.1' || !location.port) return;
+        var NEEDED = 2;
+        var QUIET_MS = 12000;
+        var heard = new Map(); // each socket that has not closed, and when it last spoke
+        var storage = 'wait';
+        var round = 0;
+
+        window.WebSocket = class WebSocket extends window.WebSocket {
+            constructor() {
+                super(...arguments);
+                heard.set(this, 0);
+                this.addEventListener('message', function() { heard.set(this, Date.now()); });
+                this.addEventListener('close', function() { heard.delete(this); });
+            }
+        };
+
+        function askStorage() {
+            var mine = ++round;
+            function answer(state) { if (mine === round) storage = state; }
+            storage = 'wait';
+            try {
+                var request = indexedDB.open('vscode-web-db');
+                request.onerror = function() { answer('lost'); };
+                request.onsuccess = function() { request.result.close(); answer('alive'); };
+            } catch (e) {
+                answer('lost');
+            }
+        }
+
+        window.__vscodroidConnection = function(first) {
+            if (first) askStorage();
+            if (storage !== 'alive') return storage;
+            var speaking = 0;
+            heard.forEach(function(at, socket) {
+                if (socket.readyState === 1 && Date.now() - at < QUIET_MS) speaking++;
+            });
+            return speaking >= NEEDED ? 'alive' : 'wait';
+        };
+    })();
     """.trimIndent()
 
 /**
