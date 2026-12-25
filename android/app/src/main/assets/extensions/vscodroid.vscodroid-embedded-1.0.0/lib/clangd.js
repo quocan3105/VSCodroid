@@ -22,6 +22,7 @@ const MEANING = /^-f(?:no-)?(?:exceptions|rtti|short-enums|short-wchar|signed-ch
 const MACHINE = {
     arm: /^-m(?:cpu=|arch=|fpu=|float-abi=|abi=|thumb$|arm$|cmse$)/,
     riscv32: /^-m(?:arch=|abi=)/,
+    avr: /^-mmcu=/,
 };
 
 /** Splits a command the way a shell does. */
