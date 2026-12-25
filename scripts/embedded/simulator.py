@@ -521,7 +521,7 @@ class StLink(UsbDevice):
 class DfuStm32(UsbDevice):
     """The USB bootloader of an STM32F407, by AN3156."""
     vid, pid, product, manufacturer = 0x0483, 0xDF11, 'STM32  BOOTLOADER', 'STMicroelectronics'
-    IDLE, SYNC, BUSY, DNIDLE, MANIFEST_SYNC, MANIFEST, ERROR = 2, 3, 4, 5, 6, 7, 10
+    IDLE, SYNC, BUSY, DNIDLE, MANIFEST_SYNC, MANIFEST, UPIDLE, ERROR = 2, 3, 4, 5, 6, 7, 9, 10
 
     def __init__(self):
         super().__init__()
@@ -562,6 +562,14 @@ class DfuStm32(UsbDevice):
                 self.pending, self.state = (value, bytes(data)), self.SYNC
             else:
                 self.state = self.MANIFEST_SYNC
+        elif request == 2 and value >= 2:
+            if self.state not in (self.IDLE, self.UPIDLE):
+                self.violations.append(f'UPLOAD in state {self.state}')
+                self.state, self.status = self.ERROR, 0x0F
+                raise IOError
+            self.state = self.UPIDLE
+            at = self.pointer - 0x08000000 + (value - 2) * length
+            return bytes(self.flash[at:at + length])
         else:
             raise IOError
         return b'' if kind & 0x80 else len(data)
@@ -580,7 +588,9 @@ class DfuStm32(UsbDevice):
                     self.flash[at:at + size] = b'\xff' * size
                 at += size
         elif block >= 2:
-            at = self.pointer - 0x08000000 + (block - 2) * 2048
+            # AN3156, 5.1: the block's number times the length of what came with it, not times the
+            # largest block. A short last block that is numbered on lands in the middle.
+            at = self.pointer - 0x08000000 + (block - 2) * len(data)
             old = self.flash[at:at + len(data)]
             if any(b != 0xFF for b in old):
                 self.violations.append(f'wrote 0x{0x08000000 + at:x} without erasing it')
@@ -1098,10 +1108,13 @@ class Client:
 
     def stream(self, id_, device, stop):
         while not stop.is_set():
-            got = device.bulk_in(0, 64, 20)
+            try:
+                got = device.bulk_in(0, 64, 20)
+            except IOError:
+                return self.send(id_, -3)  # unplugged
             if got:
                 self.send(id_, len(got), got)
-        self.send(id_, -1)
+        return self.send(id_, -1)
 
 
 def build(spec):
