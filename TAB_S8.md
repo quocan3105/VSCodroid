@@ -67,7 +67,7 @@ Lúc build máy còn trống ít nhất 1.543 MB. Tắt hai extension Claude Cod
 
 ## Dung lượng
 
-`scripts/slim-assets.py` và `scripts/slim-icu.py` chạy trong lúc build của nhánh này (`VSCODROID_SLIM=1`). Hai lượt build trên GitHub, trước và sau khi cắt, tính theo file tải về: bản tối ưu từ 154,5 xuống **107,6 MB**, bản debug từ 178,0 xuống 127,4 MB. APK debug sau khi giải nén khoảng 143 MB, bản cài sáng 25/12 là 194,4 MB. Phần giải nén ra máy bớt khoảng 76 MB, tính trên các file của bản 1.14.2 đã phát hành.
+`scripts/slim-assets.py` và `scripts/slim-icu.py` chạy trong lúc build của nhánh này (`VSCODROID_SLIM=1`). Đo trên Tab S8 trưa 25/12 với bản của lượt `51735423976`: APK từ 194,4 xuống **113,2 MB**. Bản debug của cùng mã nặng 143,4 MB.
 
 | Bỏ gì | APK bớt (MB, tính trên bản 1.14.2) | Mất gì |
 |-------|--------------|--------|
@@ -79,9 +79,11 @@ Lúc build máy còn trống ít nhất 1.543 MB. Tắt hai extension Claude Cod
 | Giọng đọc mẫu của Copilot | 1,8 | Nghe thử giọng |
 | Source map, khai báo kiểu, bản cho trình duyệt, `get-pip.py` | 5,0 | Không mất gì khi dùng |
 
-Trên máy, phần nặng nhất không phải ứng dụng: sáng 25/12 VSCodroid chiếm 14,5 GB, trong đó PlatformIO 10,9 GB (gói biên dịch 8,4 GB, file nén đã giải 2,1 GB). Từ bản này, build xong thì file nén đã giải tự xóa. Muốn bỏ bớt trình biên dịch: cài tiện ích TabCode rồi chạy lệnh **Arduino: Giải phóng dung lượng**, nó tính cả gói của PlatformIO; gói nào dự án cần thì PlatformIO tự tải lại.
+Trên máy, phần nặng nhất không phải ứng dụng: sáng 25/12 VSCodroid chiếm 14,5 GB, trong đó PlatformIO 10,9 GB (gói biên dịch 8,4 GB, file nén đã giải 2,1 GB). Từ bản này, build xong thì file nén đã giải tự xóa: trên máy còn 1 MB trong 1.967 MB, dữ liệu ứng dụng từ 16,5 xuống 14,5 GB (trưa đó đã cài thêm gói Arduino cho AVR, STM32 và ESP32). Muốn bỏ bớt trình biên dịch: cài tiện ích TabCode rồi chạy lệnh **Arduino: Giải phóng dung lượng**, nó tính cả gói của PlatformIO; gói nào dự án cần thì PlatformIO tự tải lại.
 
 Phần dữ liệu ngôn ngữ đã so với bản đầy đủ trong ICU 79 thật: ngày giờ, số, tiền, sắp xếp, bảng mã ở tiếng Anh và tiếng Việt giống hệt.
+
+Thư viện bị cắt phải còn bảng section: bộ nạp của Android từ chối file thiếu bảng này dù `dlopen` của Linux vẫn nhận. Các bản tối ưu của lượt `51726461181`, `51731025066` và `51731130369` có lỗi đó và **không khởi động được**, đừng cài. `slim-icu.py` giờ tự kiểm và dừng build.
 
 ## Đã kiểm tra và chưa kiểm tra
 
@@ -93,9 +95,9 @@ Phần dữ liệu ngôn ngữ đã so với bản đầy đủ trong ICU 79 th�
 
 Đã chạy trong VS Code 1.150 trên máy x86-64: tạo dự án, Build, Upload, Monitor bằng nút; và Build, Upload bằng nút của extension PlatformIO 3.3.4 (tự build từ mã nguồn, bỏ phụ thuộc cpptools).
 
-Trên Tab S8 thật (đêm 25/12): cài và mở ứng dụng, cài trình biên dịch, build cả ba mẫu, mở Claude Code và PlatformIO IDE. Build lại từ đầu mất 14 giây với STM32F407 và 31 giây với ESP32. Chi tiết và 21 chỗ đã sửa: `TAB_S8_DEVICE_REPORT.md`.
+Trên Tab S8 thật (đêm 25/12): cài và mở ứng dụng, cài trình biên dịch, build cả ba mẫu, mở Claude Code và PlatformIO IDE. Build lại từ đầu mất 14 giây với STM32F407 và 31 giây với ESP32. Chi tiết và 21 chỗ đã sửa: `TAB_S8_DEVICE_REPORT.md`. Trưa 25/12 cài đè bản đã cắt: dự án và cấu hình còn nguyên (449 file, chỉ `~/.npmrc` ứng dụng tự ghi lại), ngày giờ và tiền Việt, tìm kiếm, Python, PlatformIO, Claude Code đều chạy.
 
-Chưa thử: nạp vào mạch thật qua cổng USB của máy tính bảng, Claude Code sau khi đăng nhập, bàn phím ảo, và bản tối ưu đã cắt dung lượng.
+Chưa thử: nạp vào mạch thật qua cổng USB của máy tính bảng, Claude Code sau khi đăng nhập và bàn phím ảo.
 
 Lần build PlatformIO đầu tiên của mỗi nền tảng tải từ 1 đến 2 GB. Trên Tab S8 lần đầu mất hơn 2 phút với STM32 và gần 7 phút với ESP32; kho của họ có lúc chậm hơn nhiều. Các lần sau chỉ vài giây.
 
