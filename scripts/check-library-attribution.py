@@ -934,6 +934,13 @@ def stale_anchor(pattern):
     return (outer_pattern(pattern) or pattern).rsplit("/*", 1)[0]
 
 
+# What a build with VSCODROID_SLIM=1 has no files for: pip's starters for Windows, and the second ripgrep.
+LEFT_OUT = {
+    "usr/lib/python*/site-packages/pip/_vendor/distlib/*",
+    "vscode-reh/node_modules/@vscode/ripgrep-universal/*",
+}
+
+
 def stale_patterns(nest):
     """Allowlist entries that claim nothing in a tree that should have work for
     them.
@@ -1130,6 +1137,10 @@ def main():
     for_check += nested_entries
 
     stale = stale_patterns(nest)
+    # slim-assets.py leaves these binaries out of the build for a tablet, and says so in a file
+    # beside the assets. In a whole tree their entries are held to winning like every other.
+    if (ASSETS.parent / "assets-cut.txt").is_file():
+        stale = [pattern for pattern in stale if pattern not in LEFT_OUT]
     if stale:
         print(f"FAIL {len(stale)} allowlist entr(ies) match nothing in a tree that "
               "has the subtree:", file=sys.stderr)
