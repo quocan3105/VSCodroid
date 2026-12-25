@@ -23,12 +23,22 @@ Thử trên APK tối ưu của nhánh `tab-s8`, commit `ee6ad98b`, cài đè l�
 | Rời ứng dụng 5 phút 50 giây khi agent đang chạy một lệnh 6 phút | trang được giữ, lệnh chạy đủ, agent làm tiếp và ghi xong tệp. Trước đây trang bị tải lại và agent bị ngắt |
 | Tắt đột ngột máy chủ của trình soạn thảo | tự mở lại, opencode cũ bị tắt, cuộc trò chuyện còn nguyên |
 | Giữ máy thức khi agent làm việc | hệ thống ghi nhận từ lúc opencode khởi động |
-| Cho máy ngủ lại sau 10 phút | **hỏng ở bản này**: panel opencode để yên vẫn giữ máy thức |
+| Cho máy ngủ lại sau 10 phút | hỏng ở bản này, đã sửa ở bản đang cài (xem dưới) |
 
-Lỗi cuối là do opencode lúc rảnh vẫn dùng CPU để dọn bộ nhớ, tới 32 nhịp mỗi 10 giây, trong khi ngưỡng là 20. Claude Code để rảnh 10 phút không vượt quá 15 nên không bị.
+Ở bản đó, panel opencode để yên vẫn giữ máy thức. Nguyên nhân là opencode lúc rảnh vẫn dùng CPU để dọn bộ nhớ, tới 32 nhịp mỗi 10 giây, trong khi ngưỡng là 20. Claude Code để rảnh 10 phút không vượt quá 15 nên không bị.
 
 - **Lần sửa thứ nhất** (`8e3c96a9`, cài lúc 18h20): ngưỡng riêng 50 cho opencode. Máy được phép ngủ lại, nhưng thỉnh thoảng opencode tự làm một việc nền tốn 65 nhịp và máy bị giữ thêm 10 phút. Trong 35 phút để yên có một lần như vậy.
-- **Lần sửa thứ hai**: một câu hỏi ngắn chỉ tốn 44 đến 98 nhịp, nên không ngưỡng nào tách được nó khỏi việc nền. Giờ một đợt lẻ chỉ giữ máy 2 phút; làm việc kéo dài hoặc có chạy lệnh thì vẫn đủ 10 phút. Chưa thử trên máy.
+- **Lần sửa thứ hai** (`52d330c4`, cài lúc 20h18, **bản đang ở trên máy**): một câu hỏi ngắn chỉ tốn 44 đến 98 nhịp, nên không ngưỡng nào tách được nó khỏi việc nền. Giờ một đợt lẻ chỉ giữ máy 2 phút; làm việc kéo dài hoặc có chạy lệnh thì vẫn đủ 10 phút.
+
+Đo lại trên bản đang cài:
+
+| Việc | Máy được giữ thức |
+|------|-------------------|
+| Hỏi opencode một câu ngắn | 2 phút 5 giây rồi nhả |
+| Giao việc có chạy một lệnh 25 giây | nhả sau khi lệnh xong khoảng 10 phút |
+| Để panel yên 30 phút | không lần nào |
+
+Vừa mở panel thì máy được giữ thức khoảng 10 phút vì opencode khởi động. Tệp thử của tôi đã xóa; dự án `pio-stm32f407` được mở lại như cũ.
 
 Chưa thử: tắt màn hình thật khi agent đang làm việc, và mức CPU lúc rảnh của Antigravity.
 
@@ -165,7 +175,7 @@ Về bản tăng tốc ESP32: 556 tệp đối tượng của năm dự án đư
 
 ## Phiên bản trên máy và kết quả GitHub
 
-Trên máy đang là APK của nhánh `tab-s8`, commit `2a7dcc68`, cài đè lúc 5h09, có đủ mọi bản sửa trong bảng trên. PlatformIO IDE đã cài từ trước nên tôi vá tay cho giống bản cài mới.
+Trên máy đang là APK tối ưu của nhánh `tab-s8`, commit `52d330c4`, cài đè lúc 20h18 ngày 25/12. Phần còn lại của mục này ghi lại lần thử đêm, với commit `2a7dcc68` cài lúc 5h09, có đủ mọi bản sửa trong bảng trên. PlatformIO IDE đã cài từ trước nên tôi vá tay cho giống bản cài mới.
 
 Thử lại với đúng bản này:
 
