@@ -798,7 +798,6 @@ These extensions come bundled with VSCodroid:
 
 - **ESLint**: JavaScript/TypeScript linting
 - **Prettier**: code formatting
-- **Tailwind CSS IntelliSense**: Tailwind autocomplete
 - **Python**: Python language support
 
 VSCodroid also ships six of its own, which do not appear in the marketplace:

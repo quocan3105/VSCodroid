@@ -160,6 +160,8 @@ jobs:
           python3 scripts/check-asset-table.py --self-test
           python3 scripts/patch-venv-home.py --self-test
           python3 scripts/gen-glibc-forwarders.py --self-test
+          python3 scripts/slim-assets.py --self-test
+          python3 scripts/slim-icu.py --self-test
           python3 scripts/test-language-detection.py
 
       # The same question asked of the build tool itself, which the step above

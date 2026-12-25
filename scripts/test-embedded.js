@@ -453,6 +453,19 @@ test('a command inside Debian starts without the libraries of the app', async ()
     assert.ok(!args.some((a) => /^(LD_PRELOAD|VSCODROID_LISTED)=/.test(a)), args.join('\n'));
 });
 
+test('what the hard links of a package lead to stays with PlatformIO, wherever the package is moved', async () => {
+    const at = (...p) => path.join(TMP, 'links', ...p);
+    const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode }); };
+    write(at('linux/debian/usr/bin/env'), '');
+    write(at('bin/proot'), '#!/bin/sh\necho "[$PROOT_L2S_DIR]"\n', 0o755);
+    const env = { ...process.env, HOME: at('home'), PREFIX: at('usr'), VSCODROID_LINUX_DIR: at('linux'), VSCODROID_PROOT: at('bin/proot') };
+    delete env.PROOT_L2S_DIR;
+    const links = at('home/.platformio/.links');
+    assert.strictEqual(good(await run(process.execPath, [CLI, 'pio', 'pkg', 'install'], env)).trim(), `[${links}]`);
+    assert.ok(fs.statSync(links).isDirectory());
+    assert.strictEqual(good(await run(process.execPath, [CLI, 'linux', 'run', '--', 'make'], env)).trim(), '[]');
+});
+
 test('the compilers inside Debian load the include cache, and a newer one after an update', async () => {
     const at = (...p) => path.join(TMP, 'include-cache', ...p);
     const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode }); };
@@ -585,6 +598,22 @@ esac
     const later = new Date(Date.now() + 60000);
     fs.utimesSync(at('project/platformio.ini'), later, later);
     assert.strictEqual(await build(), 'built,described');
+});
+
+test('a build that went well deletes what PlatformIO has unpacked, and nothing it may be unpacking', async () => {
+    const at = (...p) => path.join(TMP, 'tidy', ...p);
+    const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode }); };
+    const downloads = at('home/.platformio/.cache/downloads');
+    write(at('linux/debian/usr/bin/env'), '');
+    write(at('project/platformio.ini'), '');
+    write(at('bin/proot'), '#!/bin/sh\ncase "$*" in *--help*) ;; *broken*) exit 1 ;; esac\n', 0o755);
+    for (const name of ['old.tar.gz', 'new.tar.gz', 'usage.db']) write(path.join(downloads, name), name);
+    for (const name of ['old.tar.gz', 'usage.db']) fs.utimesSync(path.join(downloads, name), 1, 1);
+    const env = { ...process.env, HOME: at('home'), PREFIX: at('usr'), VSCODROID_LINUX_DIR: at('linux'), VSCODROID_PROOT: at('bin/proot') };
+    assert.notStrictEqual((await run(process.execPath, [CLI, 'pio', 'run', '-e', 'broken'], env, at('project'))).code, 0);
+    assert.strictEqual(fs.readdirSync(downloads).length, 3, 'after a build that failed nothing goes');
+    good(await run(process.execPath, [CLI, 'pio', 'run'], env, at('project')));
+    assert.deepStrictEqual(fs.readdirSync(downloads), ['new.tar.gz']);
 });
 
 test('what make would do is read as a list of commands', () => {

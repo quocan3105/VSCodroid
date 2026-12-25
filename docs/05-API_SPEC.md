@@ -1166,7 +1166,6 @@ flowchart TD
   T --> T2["esbenp.prettier-vscode"]
   T --> T3["ms-python.python"]
   T --> T4["dbaeumer.vscode-eslint"]
-  T --> T5["bradlc.vscode-tailwindcss"]
   O --> O1["vscodroid.vscodroid-saf-bridge (the 18 VSCodroid: commands)"]
   O --> O2["vscodroid.vscodroid-welcome (Get Started walkthrough)"]
   O --> O3["vscodroid.vscodroid-process-monitor"]

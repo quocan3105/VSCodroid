@@ -108,6 +108,12 @@ class Dfu {
             await this.addressed(0x21, address, 'Setting the address');
             for (let at = 0, number = 2; at < data.length; at += this.block, number++) {
                 const part = data.subarray(at, at + this.block);
+                // AN3156 counts a block's place in lengths of the block itself, so a short last
+                // one has to be the first after its own address.
+                if (part.length < this.block && at) {
+                    await this.addressed(0x21, address + at, 'Setting the address');
+                    number = 2;
+                }
                 await this.download(number, part, `Writing ${hex(address + at)}`);
                 done += part.length;
                 progress('Writing', done, total);

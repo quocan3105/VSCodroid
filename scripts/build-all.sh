@@ -84,6 +84,12 @@ step 10/11 "Building native addons, the compatibility shim and the exec intercep
 "$SCRIPT_DIR/build-move-noreplace.sh"
 "$SCRIPT_DIR/build-include-cache.sh"
 
+# For a build that one person installs, and not for the published one: it leaves the other
+# languages out. After everything that writes into assets/, and before Gradle weighs them.
+if [ "${VSCODROID_SLIM:-}" = "1" ]; then
+    python3 "$SCRIPT_DIR/slim-assets.py"
+fi
+
 step 11/11 "Building the APK..."
 cd "$ROOT_DIR/android"
 if [ ! -f gradlew ]; then

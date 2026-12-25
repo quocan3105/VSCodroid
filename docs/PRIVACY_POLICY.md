@@ -1,7 +1,7 @@
 # VSCodroid Privacy Policy
 
 **Effective Date: February 13, 2026**
-**Last Updated: December 24, 2026**
+**Last Updated: December 25, 2026**
 
 ## Summary
 

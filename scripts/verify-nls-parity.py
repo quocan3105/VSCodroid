@@ -19,6 +19,7 @@ import importlib.util
 import io
 import json
 import pathlib
+import shutil
 import sys
 import tempfile
 
@@ -108,6 +109,10 @@ def verify(server_out: pathlib.Path, nls_dir: pathlib.Path, locales: list[str] |
         return 1
     report(True, f"packaged server defines {expected_count} _VSCODE_NLS_MESSAGES entries")
 
+    if not nls_dir.is_dir() and (nls_dir.parent.parent / "assets-cut.txt").is_file():
+        report(True, "a build in English only; slim-assets.py left the bundles out")
+        return 0
+
     if not nls_dir.is_dir():
         report(False, f"{nls_dir} exists", "run python3 scripts/build-nls-bundles.py")
         return 1
@@ -155,13 +160,24 @@ def verify(server_out: pathlib.Path, nls_dir: pathlib.Path, locales: list[str] |
 def self_test() -> int:
     locales = load_supported_locales()
     with tempfile.TemporaryDirectory() as tmp:
-        root = pathlib.Path(tmp)
+        root = pathlib.Path(tmp) / "assets"
         server_out = root / "vscode-reh/out"
         nls_dir = root / "nls"
         server_out.mkdir(parents=True)
         nls_dir.mkdir(parents=True)
         (server_out / "nls.messages.json").write_text(json.dumps(["A", "B"]), encoding="utf-8")
         (server_out / "nls.keys.json").write_text(json.dumps([["vs/m", ["a", "b"]]]), encoding="utf-8")
+
+        shutil.rmtree(nls_dir)
+        with contextlib.redirect_stdout(io.StringIO()):
+            missing = verify(server_out, nls_dir, locales)
+            (root.parent / "assets-cut.txt").write_text("", encoding="utf-8")
+            left_out = verify(server_out, nls_dir, locales)
+        (root.parent / "assets-cut.txt").unlink()
+        nls_dir.mkdir()
+        if (missing, left_out) != (1, 0):
+            print("FAIL: bundles may be missing only from a build that was cut on purpose")
+            return 1
 
         def run_case() -> tuple[int, str]:
             buf = io.StringIO()

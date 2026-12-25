@@ -4,8 +4,8 @@ Nhánh `tab-s8`, dựa trên VSCodroid 1.14.2 (commit `102db0ad`, giấy phép M
 
 ## Cài lên máy
 
-1. Trên GitHub mở tab **Actions**, chọn lần chạy **Tab S8** mới nhất, tải **VSCodroid-Tab-S8** ở cuối trang (phải đăng nhập GitHub).
-2. Giải nén, mở `app-debug.apk`, cho phép cài từ nguồn này.
+1. Trên GitHub mở tab **Actions**, chọn lần chạy **Tab S8** mới nhất, tải **VSCodroid-Tab-S8-optimised** ở cuối trang (phải đăng nhập GitHub).
+2. Giải nén, mở `app-release.apk`, cho phép cài từ nguồn này. Bản này và **VSCodroid-Tab-S8** (`app-debug.apk`) cùng tên gói và cùng khóa nên cài đè lên nhau được, dự án còn nguyên. Bản debug chỉ cần khi muốn soi bên trong bằng `adb run-as`.
 3. Ứng dụng tên gói là `com.vscodroid.debug`, nên nằm cạnh bản trên Google Play, không đè lên. Hai bản không dùng chung dự án.
 
 Các lần build sau của cùng một nhánh ký cùng một khóa nên cài đè được. GitHub giữ khóa riêng cho từng nhánh: APK của nhánh `tab-s8-device` không cài đè được lên bản của nhánh `tab-s8`, và ngược lại. Khóa nằm trong bộ nhớ đệm của Actions và GitHub xóa nó sau 7 ngày không dùng; khi đó phải gỡ bản cũ, vì vậy nhớ đẩy dự án lên Git trước.
@@ -65,19 +65,37 @@ Trên Tab S8 thật (SM-X700, 8 GB RAM), cộng PSS mọi tiến trình của �
 
 Lúc build máy còn trống ít nhất 1.543 MB. Tắt hai extension Claude Code và PlatformIO IDE khi không dùng thì bớt khoảng 150 đến 170 MB. Chưa đo bản gốc trên máy này, nên không biết trên Tab S8 đã giảm được bao nhiêu so với trước khi tối ưu.
 
+## Dung lượng
+
+`scripts/slim-assets.py` và `scripts/slim-icu.py` chạy trong lúc build của nhánh này (`VSCODROID_SLIM=1`). Đo trên các file của bản 1.14.2 đã phát hành: APK từ 157 xuống khoảng 112 MB, phần giải nén ra máy bớt khoảng 76 MB. Bản debug nặng hơn khoảng 20 MB nên hãy dùng bản tối ưu.
+
+| Bỏ gì | APK bớt (MB) | Mất gì |
+|-------|--------------|--------|
+| Hai ảnh động nền khung chat | 19,3 | Nền `koi-light`, `koi-dark` thành ảnh tĩnh |
+| Dữ liệu ngôn ngữ của Node, giữ tiếng Anh và tiếng Việt | 10,4 | `Intl` trong extension dùng mẫu chung cho tiếng khác; tách từ tiếng Trung, Nhật, Thái |
+| 13 bản dịch giao diện | 6,5 | Không có tiếng Việt trong số đó, giao diện vẫn là tiếng Anh |
+| Tailwind CSS IntelliSense | 1,8 | Cài lại từ Open VSX nếu cần |
+| Bản ripgrep thứ hai | 2,0 | Không mất gì, ứng dụng dùng bản còn lại |
+| Giọng đọc mẫu của Copilot | 1,8 | Nghe thử giọng |
+| Source map, khai báo kiểu, bản cho trình duyệt, `get-pip.py` | 5,0 | Không mất gì khi dùng |
+
+Trên máy, phần nặng nhất không phải ứng dụng: sáng 25/12 VSCodroid chiếm 14,5 GB, trong đó PlatformIO 10,9 GB (gói biên dịch 8,4 GB, file nén đã giải 2,1 GB). Từ bản này, build xong thì file nén đã giải tự xóa. Muốn bỏ bớt trình biên dịch: cài tiện ích TabCode rồi chạy lệnh **Arduino: Giải phóng dung lượng**, nó tính cả gói của PlatformIO; gói nào dự án cần thì PlatformIO tự tải lại.
+
+Phần dữ liệu ngôn ngữ đã so với bản đầy đủ trong ICU 79 thật: ngày giờ, số, tiền, sắp xếp, bảng mã ở tiếng Anh và tiếng Việt giống hệt.
+
 ## Đã kiểm tra và chưa kiểm tra
 
 Đã chạy trên GitHub (25/12):
 
 - Build APK với Android SDK thật, và toàn bộ phép thử Kotlin của dự án.
 - Trên máy arm64: cài Debian, PlatformIO và Arm GCC như trên máy tính bảng (40 đến 68 giây), rồi biên dịch cả ba mẫu với gói từ kho PlatformIO, nạp vào mạch giả lập, đọc lại khớp từng byte (`node scripts/embedded/build-templates.js`).
-- 56 phép thử nạp và monitor trên mạch giả lập (`node scripts/test-embedded.js`). Lõi STM32 được giả lập nên đoạn nạp trong RAM chạy thật. Mạch giả lập được đối chiếu với pyOCD, esptool và stm32loader.
+- 57 phép thử nạp và monitor trên mạch giả lập (`node scripts/test-embedded.js`). Lõi STM32 được giả lập nên đoạn nạp trong RAM chạy thật. Mạch giả lập được đối chiếu với pyOCD, esptool và stm32loader.
 
 Đã chạy trong VS Code 1.150 trên máy x86-64: tạo dự án, Build, Upload, Monitor bằng nút; và Build, Upload bằng nút của extension PlatformIO 3.3.4 (tự build từ mã nguồn, bỏ phụ thuộc cpptools).
 
 Trên Tab S8 thật (đêm 25/12): cài và mở ứng dụng, cài trình biên dịch, build cả ba mẫu, mở Claude Code và PlatformIO IDE. Build lại từ đầu mất 14 giây với STM32F407 và 31 giây với ESP32. Chi tiết và 21 chỗ đã sửa: `TAB_S8_DEVICE_REPORT.md`.
 
-Chưa thử: nạp vào mạch thật qua cổng USB của máy tính bảng, Claude Code sau khi đăng nhập, bàn phím ảo, và bản tối ưu **VSCodroid-Tab-S8-optimised** (`com.vscodroid.tabs8`).
+Chưa thử: nạp vào mạch thật qua cổng USB của máy tính bảng, Claude Code sau khi đăng nhập, bàn phím ảo, và bản tối ưu đã cắt dung lượng.
 
 Lần build PlatformIO đầu tiên của mỗi nền tảng tải từ 1 đến 2 GB. Trên Tab S8 lần đầu mất hơn 2 phút với STM32 và gần 7 phút với ESP32; kho của họ có lúc chậm hơn nhiều. Các lần sau chỉ vài giây.
 

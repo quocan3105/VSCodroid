@@ -228,7 +228,6 @@ Downloaded from Open VSX at build time (`scripts/download-extensions.sh`):
 | Prettier | esbenp.prettier-vscode | MIT |
 | Python | ms-python.python | MIT |
 | ESLint | dbaeumer.vscode-eslint | MIT |
-| Tailwind CSS IntelliSense | bradlc.vscode-tailwindcss | MIT |
 
 The ID column is what `scripts/check-bundled-extensions.py` matches this table
 against the download script's list on, so a bundled extension cannot lose its

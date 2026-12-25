@@ -26,4 +26,11 @@
     <usb-device vendor-id="1027" />
     <!-- Espressif USB Serial/JTAG and USB OTG -->
     <usb-device vendor-id="12346" />
+    <!-- Arduino 2341 and 2A03, SparkFun 1B4F. A Leonardo comes back as another device for each
+         upload, and its bootloader waits eight seconds, no longer than it takes to read a question. -->
+    <usb-device vendor-id="9025" />
+    <usb-device vendor-id="10755" />
+    <usb-device vendor-id="6991" />
+    <!-- Raspberry Pi 2E8A: RP2040 and RP2350 -->
+    <usb-device vendor-id="11914" />
 </resources>

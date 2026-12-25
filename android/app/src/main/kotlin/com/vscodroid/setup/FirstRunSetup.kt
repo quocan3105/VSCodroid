@@ -1899,6 +1899,8 @@ class FirstRunSetup(
         pruneUnshippedServerEntries("vscode-reh/node_modules/katex")
         pruneUnshippedServerEntries("vscode-reh/node_modules/katex/src")
         pruneUnshippedServerEntries("vscode-reh/node_modules/katex/contrib")
+        // agentsVoice holds nothing but samples of voices, which slim-assets.py leaves out.
+        pruneUnshippedServerEntries("vscode-reh/out/vs/workbench/contrib")
         // Reclaim built-in extensions this APK no longer bundles (such as the old
         // bundled extensions/copilot directory, ~291 MB) ahead of the storage
         // pre-flight so devices upgrading from an older release get that space
