@@ -183,7 +183,11 @@ class ProjectTreeTest {
         }
 
         val activity = SourceScan.withoutComments(SourceScan.read("src/main/kotlin/com/vscodroid/MainActivity.kt"))
-        val picker = activity.substringAfter("val folderPickerLauncher").substringBefore("handleSafFolderSelected")
+        val launcher = activity.substringAfter("val folderPickerLauncher").substringBefore("handleSafFolderSelected")
+        assertTrue("PickDeviceFolder()" in launcher) { "the folder picker is not the one that leaves the projects out" }
+        val picker = SourceScan.withoutComments(
+            SourceScan.read("src/main/kotlin/com/vscodroid/storage/ProjectsDocumentsProvider.kt"),
+        ).substringAfter("class PickDeviceFolder").substringBefore("class ProjectsDocumentsProvider")
         assertTrue("putExtra(DocumentsContract.EXTRA_EXCLUDE_SELF, true)" in picker) {
             "the folder picker offers the app's own projects again"
         }

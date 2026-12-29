@@ -70,6 +70,7 @@ import com.vscodroid.service.NodeService
 import com.vscodroid.setup.FirstRunSetup
 import com.vscodroid.setup.ToolchainManager
 import com.vscodroid.storage.AllFilesAccess
+import com.vscodroid.storage.PickDeviceFolder
 import com.vscodroid.storage.SafStorageManager
 import com.vscodroid.storage.SafSyncEngine
 import com.vscodroid.storage.requireStored
@@ -559,11 +560,7 @@ class MainActivity : AppCompatActivity(), BlockingNoticeHost {
      */
     @JvmField
     internal val folderPickerLauncher = registerForActivityResult(
-        // Without this app's own entry: a project picked there would be copied into the app a second time.
-        object : ActivityResultContracts.OpenDocumentTree() {
-            override fun createIntent(context: Context, input: Uri?): Intent =
-                super.createIntent(context, input).putExtra(DocumentsContract.EXTRA_EXCLUDE_SELF, true)
-        }
+        PickDeviceFolder()
     ) { uri ->
         folderPickerPending = false
         uri?.let { handleSafFolderSelected(it) }

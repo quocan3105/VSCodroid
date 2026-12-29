@@ -12,11 +12,21 @@ import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
 import android.provider.DocumentsProvider
 import android.webkit.MimeTypeMap
+import androidx.activity.result.contract.ActivityResultContracts
 import com.vscodroid.R
 import com.vscodroid.util.Environment
 import java.io.File
 import java.io.FileNotFoundException
 import java.util.Locale
+
+/**
+ * Android's folder picker without this app's own entry in it, which [ProjectsDocumentsProvider]
+ * adds for everyone: a project picked there would be copied into the app a second time.
+ */
+internal class PickDeviceFolder : ActivityResultContracts.OpenDocumentTree() {
+    override fun createIntent(context: Context, input: Uri?): Intent =
+        super.createIntent(context, input).putExtra(DocumentsContract.EXTRA_EXCLUDE_SELF, true)
+}
 
 /**
  * Shows the projects folder in Android's Files app and in the file picker of other apps.
