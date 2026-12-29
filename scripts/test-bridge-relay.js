@@ -214,6 +214,9 @@ let recentAnswer = '[]';
 let accessRoot = '';
 // Whether showing Android's switch fails, as on a device with no such screen.
 let accessRequestFails = false;
+// Whether the device has Android's Files app, and whether opening it throws.
+let filesAppThere = true;
+let filesAppFails = false;
 let sshKeyAnswer = '';
 let publicKeyAnswer = '';
 const inlineCalls = [];
@@ -266,6 +269,11 @@ const AndroidBridge = {
     requestAllFilesAccess(token) {
         inlineCalls.push(['requestAllFilesAccess', token]);
         if (accessRequestFails) throw new Error('no settings screen');
+    },
+    showProjectsInFiles(token) {
+        inlineCalls.push(['showProjectsInFiles', token]);
+        if (filesAppFails) throw new Error('no such screen');
+        return filesAppThere;
     },
     showAboutDialog(token) { inlineCalls.push(['showAboutDialog', token]); },
     manageTrustedFolders(token) { inlineCalls.push(['manageTrustedFolders', token]); },
@@ -1830,6 +1838,29 @@ async function main() {
         assert.deepStrictEqual(
             await runInline(id), { calls: [[method, 'test-token']], info: [], error: [], warnings: [] },
             `${id} did not reach ${method} with the session token, or said something about it`,
+        );
+    }
+
+    // The Files app comes up with nothing said here. A device without it, and a
+    // screen that would not open, are each said once.
+    {
+        const calls = [['showProjectsInFiles', 'test-token']];
+        assert.deepStrictEqual(
+            await runInline('vscodroid.showProjectsInFiles'), { calls, info: [], error: [], warnings: [] },
+            'the projects folder was not shown with the session token, or something was said about it',
+        );
+        filesAppThere = false;
+        const missing = await runInline('vscodroid.showProjectsInFiles');
+        filesAppThere = true; filesAppFails = true;
+        const failed = await runInline('vscodroid.showProjectsInFiles');
+        filesAppFails = false;
+        assert.deepStrictEqual(
+            [missing.calls, missing.error.length, /does not have Android's Files app/.test(missing.error[0] || '')],
+            [calls, 1, true], 'a device without the Files app was not told so',
+        );
+        assert.deepStrictEqual(
+            [failed.calls, failed.error.length, /Could not show the projects folder/.test(failed.error[0] || '')],
+            [calls, 1, true], 'a Files app that would not open was not said',
         );
     }
 

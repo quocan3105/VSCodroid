@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A musl program that an extension starts from the app's storage by its full path runs through the app's musl loader, with libraries it needs beyond musl taken from `~/.local/lib/musl`. The engine of opencode's chat panels is such a program.
 - The compilers for chips find their headers without asking about every include folder: an ESP32 project that took 83 seconds to build on a Galaxy Tab S8 takes 31.
 - The device stays awake while an AI agent works, and for ten minutes after its last work, so a task goes on with the screen off: Claude Code, Codex, Antigravity, opencode and Gemini CLI. It uses more battery and one new permission, `WAKE_LOCK`; `vscodroid.agents.keepAwake` turns it off.
+- The projects folder shows in Android's Files app and in the file picker of other apps: **VSCodroid: Show Projects in Android's Files App** opens it there, to look at files, copy them in or out, rename and delete them.
 
 ### Changed
 

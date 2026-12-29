@@ -349,6 +349,7 @@ first launch of a build that has this line, so the row to run instead is TC-8.
 | SF-29 | A folder deleted in the editor goes from the device | Delete a subfolder that holds a file from the Explorer and check the device. Delete another one and, as soon as the confirmation closes, open another device folder from **VSCodroid: Open Recent Folder**; then open this folder again | Each subfolder is gone from the device, and the reopen brings neither back. The editor deletes a folder by moving it out of the copy, which the sync holds for a second as the first half of a rename; a switch inside that second used to drop it, so the device kept the folder and the next open copied it back. A person rarely switches that fast, so the second case was measured with the switch made through the bridge 157 ms after the delete, on an API 29 emulator: the delete reached the device 117 ms after the folder left the copy | | |
 | SF-30 | A device folder opens in place with All files access | With a folder in Documents that another app filled, a git repository in it among the files: run **VSCodroid: Allow All Files Access**, tap **Continue** and switch the access on in Android's screen (on Android 10 answer Allow to its question). Run **VSCodroid: Open Folder from Device**, tap **Open in Place**, pick the folder and trust it. Create a file in the folder from another app. In a terminal there run `./script.sh` on a script in it, then `sh script.sh`, and open Source Control | The question **How should the folder open?** offers Open in Place and Open a Copy. The folder opens by its path with every file showing and no warning; the other app's file shows in the Explorer within seconds; `./script.sh` answers `Permission denied` and `sh script.sh` runs; Source Control offers **Manage Unsafe Repositories** and lists the changes once the repository is picked there | | |
 | SF-31 | Without the access nothing changes, and the warning offers it | With All files access off, run **VSCodroid: Open Folder from Device**. Then open a folder of Documents by typing its path under **In the app's storage**, tap **Allow All Files Access** in the warning, tap **Continue**, switch the access on and go back | Android's folder picker opens at once, with no question. The folder opened by path shows its subfolders only and the warning offers Open Folder from Device, Allow All Files Access and Don't Show Again. A few seconds after the access is on, the Explorer lists the folder's files (on Android 10 the folder opened by path is refused before the access, as before) | | |
+| SF-32 | The projects show in the Files app | Run **VSCodroid: Show Projects in Android's Files App**. Open a project there, copy a file from Download into it and one of its files out, rename the copy and delete it. Run `ln -s ~/.ssh ~/projects/keys`, open the folder again, then remove the link. Then run **VSCodroid: Open Folder from Device** | The Files app opens on the projects folder, with **VSCodroid** in the list on its left. Each change shows in the Explorer and in the terminal. `keys` is not listed. The app's own picker does not offer **VSCodroid** | | |
 
 ---
 
@@ -378,9 +379,9 @@ first launch of a build that has this line, so the row to run instead is TC-8.
 | Performance | 11 | | | |
 | Toolchains | 14 | | | |
 | Terminal & Tools | 20 | | | |
-| SAF & Files | 31 | | | |
+| SAF & Files | 32 | | | |
 | Display Language | 6 | | | |
-| **Total** | **228** | | | |
+| **Total** | **229** | | | |
 
 **Overall Result**: [ ] PASS / [ ] FAIL
 

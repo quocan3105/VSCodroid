@@ -411,9 +411,8 @@ object Environment {
      * still on Android 10 (see [projectsDirFor], where the `~/projects` link of an
      * install that works in the internal folder settles that case).
      *
-     * Clear Data still wipes whichever of the two is in use, and work that has to
-     * stay reachable from outside the app still belongs in a folder opened
-     * through the SAF picker. Neither of those changed with the location.
+     * Clear Data still wipes whichever of the two is in use. The system's Files app
+     * reaches it through `ProjectsDocumentsProvider`, wherever it is.
      */
     fun getProjectsDir(context: Context): String =
         projectsDirFor(context, Build.VERSION.SDK_INT)

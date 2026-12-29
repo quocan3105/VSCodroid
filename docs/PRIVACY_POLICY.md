@@ -1,7 +1,7 @@
 # VSCodroid Privacy Policy
 
 **Effective Date: February 13, 2026**
-**Last Updated: December 25, 2026**
+**Last Updated: December 29, 2026**
 
 ## Summary
 
@@ -151,6 +151,10 @@ The VS Code editor UI communicates with the local server process over `localhost
 ## Running a Command in Termux (User-Initiated)
 
 If the Termux app is installed and you use **VSCodroid: Run a Command in Termux**, the program, the arguments and the directory you typed are handed to Termux on your device once you confirm them, and Termux runs the command as itself, with its own files and permissions. Termux sends back the command's output and exit status, which VSCodroid shows you and keeps only in memory: neither the command nor its output is written to storage, logged or sent anywhere by VSCodroid. Nothing is handed over without a permission you grant in an Android dialog and a setting you turn on inside Termux. What the command does once it runs, including any network access, is the command's and Termux's doing.
+
+## Your Projects in Other Apps (User-Initiated)
+
+Android's Files app, and the file picker of any other app, can show your projects folder. An app you pick a file or a folder for there can read it, and change it if it asked for that, and what it does with it is that app's doing. No app is given anything you did not pick. The folder with your keys and sign-ins is not shown.
 
 ## Android Backup (On by Default)
 

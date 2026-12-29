@@ -262,6 +262,21 @@
                 android:resource="@xml/usb_programmers" />
         </activity>
 
+        <!-- The projects folder in Android's Files app and in the file picker of other
+             apps. Exported because the system calls it, and only the system can:
+             MANAGE_DOCUMENTS is a permission no other app is given. Another app reaches
+             the file or folder the person picked for it, through grantUriPermissions. -->
+        <provider
+            android:name=".storage.ProjectsDocumentsProvider"
+            android:authorities="${applicationId}.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+
         <!-- Node.js server service: runs the Code - OSS server locally -->
         <service
             android:name=".service.NodeService"

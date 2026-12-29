@@ -797,4 +797,4 @@ For questions about licenses, trademarks, or legal notices:
 
 ---
 
-_This document was last updated on December 25, 2026._
+_This document was last updated on December 29, 2026._

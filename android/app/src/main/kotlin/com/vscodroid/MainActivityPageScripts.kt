@@ -3879,7 +3879,7 @@ internal fun MainActivity.injectDownloadCapture() {
  *    an email address.
  *  - Commands that put an Android surface on screen (`openFolderPicker`,
  *    `openToolchainSettings`, `showAboutDialog`, `manageTrustedFolders`,
- *    `openTermuxCommand`, `requestAllFilesAccess`) are visible and
+ *    `openTermuxCommand`, `requestAllFilesAccess`, `showProjectsInFiles`) are visible and
  *    dismissible, and none of them changes anything on its own. They stay. A
  *    trust is forgotten only by the person's own pick in the dialog, and
  *    forgetting one only ever makes the app ask more often.
@@ -3975,6 +3975,9 @@ internal fun MainActivity.injectBridgeRelay() {
                     } else if (d.cmd === 'requestAllFilesAccess') {
                         AndroidBridge.requestAllFilesAccess(token);
                         ch.postMessage({id: d.id, ok: true});
+                    } else if (d.cmd === 'showProjectsInFiles') {
+                        result = AndroidBridge.showProjectsInFiles(token);
+                        ch.postMessage({id: d.id, ok: true, data: result});
                     } else if (d.cmd === 'generateSshKey') {
                         result = AndroidBridge.generateSshKey(token, d.comment || '');
                         ch.postMessage({id: d.id, ok: true, data: result});

@@ -559,7 +559,11 @@ class MainActivity : AppCompatActivity(), BlockingNoticeHost {
      */
     @JvmField
     internal val folderPickerLauncher = registerForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
+        // Without this app's own entry: a project picked there would be copied into the app a second time.
+        object : ActivityResultContracts.OpenDocumentTree() {
+            override fun createIntent(context: Context, input: Uri?): Intent =
+                super.createIntent(context, input).putExtra(DocumentsContract.EXTRA_EXCLUDE_SELF, true)
+        }
     ) { uri ->
         folderPickerPending = false
         uri?.let { handleSafFolderSelected(it) }

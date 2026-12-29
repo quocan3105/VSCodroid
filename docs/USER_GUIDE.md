@@ -41,6 +41,20 @@ A practical guide to using VSCodroid, the full VS Code IDE running natively on y
 
 All files are stored in the app's private sandbox. No root access is required.
 
+### Your Projects in Android's Files App
+
+Other apps cannot read the app's private storage, so a file manager such as Samsung's My Files does
+not show your projects. Android's own Files app does: run **VSCodroid: Show Projects in Android's
+Files App** from the Command Palette, or tap the remote indicator at the left end of the status bar.
+**VSCodroid** is then in the list on its left, and in the file picker any other app opens. You can
+look at files there, copy them in and out, rename and delete them. A change shows in the editor at
+once; a file the editor adds shows in the Files app when you open the folder again.
+
+- It is `~/projects` and nothing else. The home folder with your keys and sign-ins is not in it.
+- Symbolic links are left out, such as those in `node_modules/.bin`, so a copy made there lacks them.
+- Another app gets a file or a folder only when you pick it for that app.
+- Samsung hides the icon of the Files app, so the command is the way to it there.
+
 ---
 
 ## Editor Basics

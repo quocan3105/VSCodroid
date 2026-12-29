@@ -213,14 +213,15 @@ workbench page, so anything running in that page's own realm can call them direc
 extension cannot: it runs in the web extension host, which does not see objects added by
 `addJavascriptInterface`. Extensions reach the bridge over the BroadcastChannel relay
 that `MainActivity.injectBridgeRelay` opens, and that relay dispatches a hand-written
-list of **23** command names. Grep `d.cmd ===` in `MainActivityPageScripts.kt` for the current set:
+list of **24** command names. Grep `d.cmd ===` in `MainActivityPageScripts.kt` for the current set:
 
 > `clearCaches`, `generateBugReport`, `generateSshKey`, `getAllFilesAccessRoot`,
 > `getArrowKeyLayout`, `getRecentFolders`, `getSshPublicKey`, `getStorageBreakdown`,
 > `getUiScale`, `listSafMirrors`, `listSshKeys`, `manageTrustedFolders`,
 > `openExternalUrl`, `openFolderPicker`, `openRecentFolder`, `openTermuxCommand`,
 > `openToolchainSettings`, `reclaimSafMirror`, `requestAllFilesAccess`,
-> `setArrowKeyLayout`, `setUiScale`, `showAboutDialog`, `toggleExtraKeyRow`
+> `setArrowKeyLayout`, `setUiScale`, `showAboutDialog`, `showProjectsInFiles`,
+> `toggleExtraKeyRow`
 
 Two of them reach no bridge method. `getUiScale` and `setUiScale` are answered by the
 page itself, since the UI scale is the page's own viewport kept in its localStorage:
@@ -804,6 +805,17 @@ fun requestAllFilesAccess(authToken: String)
 // person can switch it on there. Reachable over the relay; sent by
 // "VSCodroid: Allow All Files Access" after a dialog that says what the access
 // lets the app do.
+```
+
+#### Projects in the Files app
+
+```kotlin
+@JavascriptInterface
+fun showProjectsInFiles(authToken: String): Boolean
+// Opens the projects folder in Android's Files app, which reads it through
+// ProjectsDocumentsProvider. False on a device without that app, and for a bad
+// token. Takes no path: it is the same folder every time. Reachable over the
+// relay; sent by "VSCodroid: Show Projects in Android's Files App".
 ```
 
 #### Termux

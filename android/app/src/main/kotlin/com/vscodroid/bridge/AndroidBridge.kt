@@ -19,6 +19,7 @@ import com.vscodroid.isExtensionCallback
 import com.vscodroid.setup.ToolchainManager
 import com.vscodroid.setup.ToolchainRegistry
 import com.vscodroid.storage.AllFilesAccess
+import com.vscodroid.storage.ProjectsDocumentsProvider
 import com.vscodroid.storage.SafStorageManager
 import com.vscodroid.util.CrashReporter
 import com.vscodroid.util.Logger
@@ -1343,6 +1344,18 @@ class AndroidBridge(
         if (!security.validateToken(authToken)) return
         Logger.i(tag, "Showing the All files access setting")
         onRequestAllFilesAccess()
+    }
+
+    /**
+     * Shows the projects folder in Android's Files app, and answers false on a
+     * device without that app. Carries no path: what the Files app may see is
+     * [ProjectsDocumentsProvider]'s to say, and it is the same folder every time.
+     */
+    @JavascriptInterface
+    fun showProjectsInFiles(authToken: String): Boolean {
+        if (!security.validateToken(authToken)) return false
+        Logger.i(tag, "Showing the projects folder in the Files app")
+        return ProjectsDocumentsProvider.showInFiles(context)
     }
 
     // -- Termux --
