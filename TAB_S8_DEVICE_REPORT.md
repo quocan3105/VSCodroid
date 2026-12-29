@@ -17,7 +17,7 @@ Thử trên APK tối ưu của nhánh `tab-s8`, commit `ee6ad98b`, cài đè l�
 | Việc | Kết quả |
 |------|---------|
 | OpenCode Panel 2.1.4 với opencode 2.6.7 | mở được, chat ở thanh bên như Claude Code |
-| Danh sách model | chỉ có `deepseek-v4.1-flash-free` và `hy4-flash-free` |
+| Danh sách model | chỉ có `deepseek-v4.1-flash-free` và `hy4-flash-free`. Từ 29/12/2026, theo yêu cầu của người dùng, bật đủ 9 model miễn phí: panel hiện đúng 9, cả 9 trả lời một câu hỏi ngắn trong 2–8 giây, chi phí 0 |
 | Giao sửa một hàm C rồi chạy `git diff --stat` | sửa đúng, hiện Keep và Undo trong tệp, hỏi phép trước từng lệnh. Chi phí mỗi lượt gọi là 0 |
 | RAM của opencode | 237 đến 258 MB (PSS), máy còn trống 2,0 GB |
 | Rời ứng dụng 5 phút 50 giây khi agent đang chạy một lệnh 6 phút | trang được giữ, lệnh chạy đủ, agent làm tiếp và ghi xong tệp. Trước đây trang bị tải lại và agent bị ngắt |
