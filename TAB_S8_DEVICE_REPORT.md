@@ -205,3 +205,16 @@ Khi cài APK khác, đừng chọn bản cũ hơn `88cf989b`: nó sẽ ghi đè 
 - Có lúc lệnh thử của tôi gõ nhầm vào header `stm32f4xx_hal.h` của ST và được tự lưu. Tôi đã xóa phần đó, tệp giống hệt bản của ST. Vì chuyện này mà các tệp thư viện giờ chỉ đọc.
 - Tôi cố ý làm sập trang web bên trong và tắt tiến trình của ứng dụng, mỗi thứ một lần. Tôi cũng tạm tắt rồi bật lại vài extension để đo RAM, và xóa nhật ký `logcat` một lần.
 - Dự án và tệp thử của tôi đã xóa. Còn lại ba mẫu: `pio-stm32f407`, `stm32f407-cmake`, `pio-esp32`. Tên các dự án thử có thể còn trong danh sách mở gần đây.
+
+## 29/12/2026: dự án trong ứng dụng Files, và adb chạy trong VSCodroid
+
+Bản dựng `021dd25b` (nhánh `tab-s8`), cài đè lúc 12:41. Theo yêu cầu của người dùng chỉ kiểm tra nhanh.
+
+| Việc | Kết quả |
+|---|---|
+| Cài đè | được, dự án và cuộc trò chuyện Claude Code còn nguyên |
+| **Show Projects in Android's Files App** từ nút góc dưới bên trái | Files mở đúng `~/projects`, thấy đủ 5 thư mục và `README.md`; mở được dự án trống `du-an-moi` |
+| Chép vào, chép ra, đổi tên, xóa trong Files; hộp chọn thư mục của app không hiện mục VSCodroid | chưa thử trên máy, chỉ có bài thử tự động cho phần tạo, đổi tên, xóa |
+| `adb` của Termux (37.0.1) chạy trong terminal, nối vào chính máy qua `127.0.0.1:5555` | được: chạy lệnh, chụp màn hình; còn dùng được sau khi cài đè |
+| Claude Code trong VSCodroid tự gọi `adb` | chưa thử |
+| Nối lại sau khi khởi động lại máy | chưa thử; cần chạy lại `adb tcpip 5555` từ laptop |
